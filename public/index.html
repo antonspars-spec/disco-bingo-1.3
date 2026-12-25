@@ -1398,11 +1398,11 @@ titleMusicAudio.preload = "auto";
 titleMusicAudio.loop = true;
 titleMusicAudio.volume = 0.65;
 
-const bingoAudio = new Audio("/audio/winning_hand.mp3");
+const bingoAudio = new Audio("/audio/the_winning_hand.mp3");
 bingoAudio.preload = "auto";
 bingoAudio.loop = false;
 bingoAudio.volume = 0.9;
-bingoAudio.addEventListener('error', () => { console.warn('winning_hand.mp3 fehlt in public/audio/'); });
+bingoAudio.addEventListener('error', () => { console.warn('the_winning_hand.mp3 fehlt in public/audio/'); });
 
 let lobbyMusicEnabled = true;
 let wasHostAudioPlayingBeforeBingo = false;
