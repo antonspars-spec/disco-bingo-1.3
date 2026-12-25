@@ -1340,7 +1340,6 @@
               <button type="button" onclick="setHostPage('promo')">Party-Promo - QR &amp; PIN</button>
             </div>
             <div class="btn-row">
-              <button type="button" onclick="openProjectorTab()">Beamer / TV</button>
               <button type="button" class="primary" onclick="hostEndRound()">Runde beenden</button>
               <button type="button" onclick="hostResetRound()">Reset</button>
               <button type="button" onclick="startHost(true)">Neuer Raum</button>
@@ -1965,12 +1964,34 @@ function broadcastToProjector(room, extra = {}) {
 }
 
 function openProjectorTab() {
-  const pin = latestRoom?.pin || hostPin || playerPin || document.getElementById("joinPinInput")?.value?.trim() || "";
-  const url = `${location.origin}${location.pathname}?projector=1${pin ? `&pin=${encodeURIComponent(pin)}` : ""}`;
-  if (latestRoom) broadcastToProjector({ ...latestRoom, pin: pin || latestRoom.pin }, { songChanged: false });
-  projectorWindow = window.open(url, "_blank", "noopener");
-}
+  try {
+    const pinEl = document.getElementById("joinPinInput");
+    const pin =
+      (typeof latestRoom !== "undefined" && latestRoom && latestRoom.pin) ||
+      (typeof hostPin !== "undefined" && hostPin) ||
+      (typeof playerPin !== "undefined" && playerPin) ||
+      (pinEl && pinEl.value ? pinEl.value.trim() : "") ||
+      "";
+    const baseUrl = `${location.origin}${location.pathname}`;
+    const url = `${baseUrl}?projector=1${pin ? `&pin=${encodeURIComponent(pin)}` : ""}`;
 
+    if (typeof latestRoom !== "undefined" && latestRoom && typeof broadcastToProjector === "function") {
+      broadcastToProjector({ ...latestRoom, pin: pin || latestRoom.pin }, { songChanged: false });
+    }
+
+    const win = window.open(url, "disco_bingo_projector");
+    if (win) {
+      try { win.focus(); } catch {}
+      projectorWindow = win;
+    } else {
+      location.href = url;
+    }
+  } catch (err) {
+    console.error("openProjectorTab error:", err);
+    const baseUrl = `${location.origin}${location.pathname}`;
+    location.href = `${baseUrl}?projector=1`;
+  }
+}
 function initProjectorModeIfNeeded() {
   const params = new URLSearchParams(location.search);
   if (params.get("projector") !== "1") return false;
