@@ -1138,6 +1138,7 @@
 
 </style></style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Denk+One&family=Monoton&display=swap" />
+  <link rel="icon" href="/assets/kugl.webp" />
 </head>
 <body>
 
@@ -1401,6 +1402,7 @@ const bingoAudio = new Audio("/audio/winning_hand.mp3");
 bingoAudio.preload = "auto";
 bingoAudio.loop = false;
 bingoAudio.volume = 0.9;
+bingoAudio.addEventListener('error', () => { console.warn('winning_hand.mp3 fehlt in public/audio/'); });
 
 let lobbyMusicEnabled = true;
 let wasHostAudioPlayingBeforeBingo = false;
@@ -1839,7 +1841,10 @@ function renderHostSongs() {
 }
 
 function renderRoom(room, me) {
-  if (room.currentSongId != null || room.songs.some(s => s.played)) { songPlayedOnce = true; stopTitleMusic(); }
+  const hasPlayedSongs = Array.isArray(room.songs)
+    ? room.songs.some(s => s.played)
+    : (Array.isArray(room.playedSongIds) && room.playedSongIds.length > 0);
+  if (room.currentSongId != null || hasPlayedSongs) { songPlayedOnce = true; stopTitleMusic(); }
   if (room.lastEvent && room.lastEvent.ts > lastEventTs) {
     lastEventTs = room.lastEvent.ts;
     const ev = room.lastEvent;
@@ -1862,10 +1867,10 @@ function renderRoom(room, me) {
     updatePromoSchedule();
     document.getElementById("statPlayers").textContent = room.players.length;
     document.getElementById("statPool").textContent = room.poolSize;
-    document.getElementById("statPlayed").textContent = room.songs.filter(s => s.played).length;
+    document.getElementById("statPlayed").textContent = Array.isArray(room.songs) ? room.songs.filter(s => s.played).length : (room.playedSongIds || []).length;
     document.getElementById("statBingos").textContent = `${room.bingoOrder.length}/${room.bingoGoal}`;
     if (document.activeElement !== document.getElementById("poolSizeInput")) document.getElementById("poolSizeInput").value = room.poolSize;
-    const cur = room.songs.find(s => s.id === room.currentSongId);
+    const cur = Array.isArray(room.songs) ? room.songs.find(s => s.id === room.currentSongId) : null;
     document.getElementById("currentSongBox").textContent = cur ? `${cur.title} — ${cur.artist}` : "Noch kein Song gespielt";
     const hb = document.getElementById("hostBanner");
     if (room.gameOver) { hb.textContent = "Runde beendet: " + room.bingoOrder.map((b, i) => `#${i+1} ${b.name}`).join(" · "); hb.classList.add("show"); }
@@ -2205,4 +2210,3 @@ window.addEventListener("DOMContentLoaded", () => applyTranslations());
 
 </body>
 </html>
-
