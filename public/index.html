@@ -1349,6 +1349,7 @@
           <div class="section-head">
             <h2>Spieler-Karte</h2>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="playerProjectBtn" onclick="openProjectorTab()" title="Auf Beamer / Zweitbildschirm in neuem Tab projizieren"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><rect x="2" y="7" width="14" height="10" rx="2"/><circle cx="7" cy="12" r="2"/><polygon points="16,10 22,7 22,17 16,14"/><line x1="6" y1="20" x2="12" y2="20"/><line x1="9" y1="17" x2="9" y2="20"/></svg>Beamer</button>
               <button type="button" id="playerStartBtn" onclick="goToStartScreen()">Startseite</button>
               <span class="section-tag">Selbst markieren</span>
             </div>
@@ -1962,9 +1963,9 @@ function broadcastToProjector(room, extra = {}) {
 }
 
 function openProjectorTab() {
-  const pin = latestRoom?.pin || hostPin || "";
+  const pin = latestRoom?.pin || hostPin || playerPin || document.getElementById("joinPinInput")?.value?.trim() || "";
   const url = `${location.origin}${location.pathname}?projector=1${pin ? `&pin=${encodeURIComponent(pin)}` : ""}`;
-  if (latestRoom) broadcastToProjector(latestRoom, { songChanged: false });
+  if (latestRoom) broadcastToProjector({ ...latestRoom, pin: pin || latestRoom.pin }, { songChanged: false });
   projectorWindow = window.open(url, "_blank", "noopener");
 }
 
