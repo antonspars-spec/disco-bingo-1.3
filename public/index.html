@@ -2330,11 +2330,35 @@ function showCountdown(seconds = 10, done) {
   const end = Date.now() + seconds * 1000;
   const tick = () => {
     const left = Math.ceil((end - Date.now()) / 1000);
-    box.lastChild.textContent = Math.max(left, 0);
+    const num = String(Math.max(left, 0));
+    if (box.lastChild.textContent !== num) {
+      box.lastChild.textContent = num;
+      if (!__isProjectorMode) countdownBeep(Number(num));
+    }
     if (left < 0) { stopCountdown(); if (done) done(); }
   };
   tick();
   countdownTimer = setInterval(tick, 200);
+}
+function countdownAudio() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+  if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume().catch(() => {});
+  return sharedAudioCtx;
+}
+// Browser (vor allem Handys) erlauben Ton erst nach einem Tippen
+if (!__isProjectorMode) window.addEventListener("pointerdown", () => { try { countdownAudio(); } catch {} });
+function countdownBeep(n) {
+  try {
+    const ctx = countdownAudio(), osc = ctx.createOscillator(), gain = ctx.createGain();
+    const now = ctx.currentTime, len = n === 0 ? 0.7 : n <= 3 ? 0.22 : 0.12;
+    osc.type = "square";
+    osc.frequency.value = n === 0 ? 1320 : n <= 3 ? 880 : 660;
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + len);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now + len);
+  } catch {}
 }
 function stopCountdown() {
   clearInterval(countdownTimer); countdownTimer = null;
