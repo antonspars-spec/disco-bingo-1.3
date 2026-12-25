@@ -1284,7 +1284,7 @@
 
         <section id="hostStepStart" class="section-box hidden">
           <div class="section-head">
-            <h2>Start</h2>
+            <div style="display:flex;align-items:baseline;gap:14px;"><h2>Start</h2><div class="pin-code" id="hostPin">------</div></div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <button type="button" id="hostProjectBtn" onclick="openProjectorTab()" title="Auf Beamer / Zweitbildschirm in neuem Tab projizieren"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><rect x="2" y="7" width="14" height="10" rx="2"/><circle cx="7" cy="12" r="2"/><polygon points="16,10 22,7 22,17 16,14"/><line x1="6" y1="20" x2="12" y2="20"/><line x1="9" y1="17" x2="9" y2="20"/></svg>Beamer / TV</button>
               <button type="button" id="autoPlayBtn" onclick="toggleAutoPlay()">Auto-Play starten</button>
@@ -1304,7 +1304,6 @@
                 <div class="qr-box" id="qrWrap"></div>
                 <div>
                   <div class="credit">Game-PIN</div>
-                  <div class="pin-code" id="hostPin">------</div>
                   <div id="joinUrlText" style="font-size:10px;word-break:break-all;"></div>
                 </div>
               </div>
@@ -1339,6 +1338,7 @@
             </div>
           </div>
           <div class="wizard-footer">
+            <button type="button" class="beige" onclick="hostBack()">← Zurück</button>
             <div class="btn-row">
               <button type="button" onclick="setHostPage('promo')">← Zurück</button>
               <button type="button" onclick="setHostPage('runde')">Runde</button>
@@ -1420,8 +1420,16 @@ bingoAudio.addEventListener('error', () => { console.warn('winning_hand.mp3 fehl
 let lobbyMusicEnabled = true;
 let wasHostAudioPlayingBeforeBingo = false;
 
+let titleFade = null;
 function stopTitleMusic() {
-  try { titleMusicAudio.pause(); titleMusicAudio.currentTime = 0; } catch {}
+  if (titleFade || titleMusicAudio.paused) return;
+  const vol = titleMusicAudio.volume, t0 = Date.now();
+  titleFade = setInterval(() => {
+    const rest = 1 - (Date.now() - t0) / 1000; // 1 Sekunde
+    if (rest > 0) { titleMusicAudio.volume = vol * rest; return; }
+    clearInterval(titleFade); titleFade = null;
+    titleMusicAudio.pause(); titleMusicAudio.currentTime = 0; titleMusicAudio.volume = vol;
+  }, 50);
 }
 
 function startTitleMusic() {
@@ -1523,6 +1531,7 @@ function connectWs() {
       hostPin = msg.pin; hostToken = msg.hostToken; rejoinAttempted = true;
       sessionStorage.setItem("db_host_pin", hostPin); sessionStorage.setItem("db_host_token", hostToken);
     }
+    if (msg.type === "SPOTIFY_SYNCED" && msg.skipped) setTimeout(() => { document.getElementById("spotifyStatus").textContent += ` ${msg.skipped} nicht abspielbare Songs aussortiert.`; }, 100);
     if (msg.type === "SPOTIFY_SYNCED" && spotifySyncResolver) {
       const fn = spotifySyncResolver; spotifySyncResolver = null; fn(msg);
     }
@@ -1538,6 +1547,7 @@ function connectWs() {
     }
   });
   ws.addEventListener("close", () => {
+    rejoinAttempted = false;
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connectWs, 1200);
   });
@@ -1598,7 +1608,7 @@ function chooseSchwoofMode() {
 
 let spotifyPopup = null;
 function connectSpotify() {
-  spotifyPopup = window.open("", "spotifyLogin", "width=480,height=720");
+  spotifyPopup = window.open("", "_blank", matchMedia("(pointer: coarse)").matches ? "" : "width=480,height=720");
   if (!spotifyPopup) return alert("Bitte erlaube Pop-ups für diese Seite.");
   sendWs({ type: "HOST_SPOTIFY_LOGIN" });
 }
@@ -1617,6 +1627,8 @@ function showPlaylists(lists) {
     box.appendChild(b);
   }
 }
+
+function hostBack() { if (autoOn) stopAutoPlay(); setHostPage("promo"); }
 
 function openOwnRoom() {
   history.replaceState(null, "", location.pathname); // PIN aus dem Link entfernen
@@ -1828,6 +1840,7 @@ function stopSpotify() {
   spTimers.forEach(clearTimeout); spTimers = [];
   if (spPlaying !== null) spPlayer?.pause();
   spPlaying = null;
+  document.getElementById("deck")?.classList.remove("laeuft");
 }
 async function playSpotify(song, hint) {
   stopSpotify();
@@ -1840,6 +1853,7 @@ async function playSpotify(song, hint) {
   });
   if (!r.ok) { hint.textContent = `Spotify-Fehler ${r.status}`; return; }
   spPlaying = song.id;
+  document.getElementById("deck")?.classList.add("laeuft");
   hint.textContent = `Spotify (30 s): ${song.title} — ${song.artist}`;
   spTimers = [
     setTimeout(() => projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin }), 27000),
@@ -2531,6 +2545,8 @@ if (__isProjectorMode && projectorChannel) projectorChannel.addEventListener("me
 function toggleAutoPlay() {
   if (autoOn) return stopAutoPlay();
   autoOn = true; autoIdle = 0; autoSkip.clear();
+  songPlayedOnce = true;
+  spPlayer?.activateElement?.();
   document.getElementById("autoPlayBtn").textContent = "Auto-Play stoppen";
   stopTitleMusic();
   document.getElementById("hostAudioPlayer").pause();
@@ -3092,6 +3108,7 @@ function goToStartScreen() {
   async function deckToggle() {
     const audio = document.getElementById("hostAudioPlayer");
     const hint = document.getElementById("audioHint");
+    if (spPlaying !== null) { if (autoOn) stopAutoPlay(); else stopSpotify(); return; }
     if (!audio.paused) { if (autoOn) stopAutoPlay(); else audio.pause(); return; }
     if (activeAudioSongId !== null && audio.src && !audio.ended) {
       audio.play().then(() => armOneMinuteStop(audio, hint)).catch(() => {});
@@ -3213,6 +3230,17 @@ function goToStartScreen() {
     html body #hostStepPromo .promo-frame { height: min(46dvh, 460px) !important; }
     html body #playerView .zettel { width: min(100%, 540px, 60dvh); }
   }
+  html body #topNav > button.haus.haus.haus.haus.haus { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+  html body #topNav > button.haus::before { width: 56px; height: 56px; background: url("/assets/home.webp") center / contain no-repeat; clip-path: none; }
+  html body #playerView { overflow-y: auto; }
+  html body #playerView .bingo-board-wrap { flex: 0 0 auto; align-items: flex-start; margin-top: 20px; }
+  html body #hostStepStart .pin-strip { display: none !important; }
+  /* Promo: Rahmen 10 % größer, QR und PIN über dem Bild */
+  html body #hostStepPromo .promo-frame { height: min(66dvh, 572px) !important; }
+  html body #hostStepPromo .promo-qr-slot, html body #hostStepPromo .promo-pin-slot { z-index: 3 !important; background: #fff !important; border: 2px solid #374151; }
+  html body #hostStepPromo .promo-pin-slot { color: #1f2937 !important; font-size: clamp(16px, 3.6dvh, 30px) !important; letter-spacing: .1em; }
+  @media (min-width: 900px) { html body #hostStepPromo .promo-frame { height: min(50.6dvh, 506px) !important; } }
+  html body #hostStepPromo { overflow-y: auto; }
 </style>
 <script>
   (() => {
