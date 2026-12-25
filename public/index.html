@@ -1973,13 +1973,13 @@ function openProjectorTab() {
       (pinEl && pinEl.value ? pinEl.value.trim() : "") ||
       "";
     const baseUrl = `${location.origin}${location.pathname}`;
-    const url = `${baseUrl}?projector=1${pin ? `&pin=${encodeURIComponent(pin)}` : ""}`;
+    const url = `${baseUrl}?projector=1${pin ? `&pin=${encodeURIComponent(pin)}` : ""}&_ts=${Date.now()}`;
 
     if (typeof latestRoom !== "undefined" && latestRoom && typeof broadcastToProjector === "function") {
       broadcastToProjector({ ...latestRoom, pin: pin || latestRoom.pin }, { songChanged: false });
     }
 
-    const win = window.open(url, "disco_bingo_projector");
+    const win = window.open(url, "_blank");
     if (win) {
       try { win.focus(); } catch {}
       projectorWindow = win;
@@ -1989,9 +1989,10 @@ function openProjectorTab() {
   } catch (err) {
     console.error("openProjectorTab error:", err);
     const baseUrl = `${location.origin}${location.pathname}`;
-    location.href = `${baseUrl}?projector=1`;
+    location.href = `${baseUrl}?projector=1&_ts=${Date.now()}`;
   }
 }
+
 function initProjectorModeIfNeeded() {
   const params = new URLSearchParams(location.search);
   if (params.get("projector") !== "1") return false;
