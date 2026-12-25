@@ -448,11 +448,13 @@ async function fetchPrivatePlaylist(url, token) {
   if (!m) return null;
   const songs = [];
   for (let offset = 0; offset < 100; offset += 50) {
-    const r = await fetch(`https://api.spotify.com/v1/playlists/${m[1]}/items?limit=50&offset=${offset}`, { headers: { Authorization: `Bearer ${token}` } });
+    const r = await fetch(`https://api.spotify.com/v1/playlists/${m[1]}/items?limit=50&offset=${offset}&market=from_token`, { headers: { Authorization: `Bearer ${token}` } });
     if (!r.ok) { console.warn("Spotify items", r.status); return null; }
     const data = await r.json();
     for (const e of data.items || []) {
       const t = e.item || e.track;
+      // nicht abspielbare und lokale Dateien aussortieren
+      if (t?.name && (t.is_playable === false || e.is_local || t.is_local)) { songs.skipped = (songs.skipped || 0) + 1; continue; }
       if (t?.name) songs.push({ title: t.name, artist: (t.artists || []).map(a => a.name).join(", "), spotifyUri: t.uri, durationMs: t.duration_ms });
     }
     if (!data.next) break;
@@ -645,6 +647,7 @@ wss.on("connection", (ws) => {
       boundClient = { ws, role: "host", playerId: null };
       room.clients.add(boundClient);
       broadcastRoom(room);
+      if (room.spotifyToken) send(ws, { type: "SPOTIFY_CONNECTED" });
       return;
     }
 
@@ -748,11 +751,12 @@ wss.on("connection", (ws) => {
         }
         try {
           const songs = (boundRoom.spotifyToken && await fetchPrivatePlaylist(url, boundRoom.spotifyToken)) || await fetchSpotifyPlaylistSongs(url);
+          const skipped = songs.skipped || 0;
           const applied = applyImportedSongs(boundRoom, songs, true);
           if (!applied.ok) {
             send(ws, { type: "SPOTIFY_SYNCED", ok: false, error: applied.error });
           } else {
-            send(ws, { type: "SPOTIFY_SYNCED", ok: true, count: boundRoom.songs.length });
+            send(ws, { type: "SPOTIFY_SYNCED", ok: true, count: boundRoom.songs.length, skipped });
           }
         } catch (err) {
           send(ws, { type: "SPOTIFY_SYNCED", ok: false, error: err.message || "Playlist konnte nicht geladen werden." });
