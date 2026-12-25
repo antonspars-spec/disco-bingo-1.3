@@ -23,7 +23,7 @@
     --plum: #3b0d59;
     --plum-deep: #240538;
     --neon: #e879f9;
-    --gold: #f5d0fe;
+    --gold: #374151;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -93,7 +93,7 @@
   }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
   button.primary { background: var(--plum); color: #fff; }
-  button.active-track { background: #701a75; color: #fff; border-color: #f5d0fe; }
+  button.active-track { background: #701a75; color: #fff; border-color: #374151; }
 
   .choice-stage {
     flex: 1;
@@ -387,7 +387,7 @@
   .cell span { font-size: clamp(8px, 1.1vw, 10.5px); line-height: 1.1; color: #4c3b5c; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .cell.marked { background: var(--plum); color: #fff; }
   .cell.marked strong { color: #fff; }
-  .cell.marked span { color: #f5d0fe; }
+  .cell.marked span { color: #374151; }
 
   .banner { padding: 8px 12px; border: 1.5px solid var(--plum-deep); background: #f3e8ff; font-size: 13px; font-weight: 700; display: none; }
   .banner.show { display: block; }
@@ -792,6 +792,56 @@
     }
   }
 
+
+  /* Promo-Rahmen: reklame.webp als Rahmen um QR-Code und PIN */
+  .promo-poster {
+    position: relative;
+    height: min(64dvh, 540px);
+    aspect-ratio: 3 / 4;
+    max-width: 100%;
+    flex-shrink: 1;
+  }
+  .promo-poster img.promo-frame-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    pointer-events: none;
+  }
+  .promo-qr-slot {
+    position: absolute;
+    left: 26.9%;
+    top: 32.8%;
+    width: 45.6%;
+    height: 34.4%;
+    background: #ffffff !important;
+    border: 2px solid #374151 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3%;
+    overflow: hidden;
+  }
+  .promo-pin-slot {
+    position: absolute;
+    left: 28.1%;
+    top: 71.2%;
+    width: 44.4%;
+    height: 7.9%;
+    background: #ffffff !important;
+    border: 2px solid #374151 !important;
+    color: #1f2937 !important;
+    font-family: "Denk One", sans-serif !important;
+    font-weight: 700 !important;
+    font-size: clamp(16px, 2.8vw, 28px);
+    letter-spacing: 0.16em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    overflow: hidden;
+  }
+
 </style></style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Denk+One&family=Monoton&display=swap" />
 </head>
@@ -801,7 +851,7 @@
   <img src="/assets/kugl.webp" alt="Discokugel" class="splash-kugel" />
   <div class="splash-title">Disco Bingo</div>
   <button type="button" class="play-btn" onclick="event.stopPropagation(); enterFromSplash();">PLAY</button>
-  <div id="splashAudioNote" style="color:#f5d0fe;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Tippen für Titelmusik (falls Browser blockiert)</div>
+  <div id="splashAudioNote" style="color:#374151;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Tippen für Titelmusik (falls Browser blockiert)</div>
 </div>
 
 <div class="shell">
@@ -919,7 +969,7 @@
             <div id="promoScheduleText" class="marquee-meta"></div>
             <div class="promo-pin-slot" id="promoPin">------</div>
             <div class="promo-qr-slot" id="promoQrWrap"></div>
-            <div id="promoJoinUrl" style="font-size:12px;word-break:break-all;max-width:340px;color:#f5d0fe;"></div>
+            <div id="promoJoinUrl" style="font-size:12px;word-break:break-all;max-width:340px;color:#374151;"></div>
             <button type="button" class="primary" style="padding:12px 28px;font-size:15px;border-color:#fde68a;" onclick="enterPartyPlayerPage()">Party starten</button>
           </div>
           <div class="wizard-footer">
