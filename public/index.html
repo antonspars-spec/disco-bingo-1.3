@@ -937,6 +937,67 @@
     }
   }
 
+
+  /* === Guarantee reklame.webp renders behind QR & PIN === */
+  #hostStepPromo .promo-poster {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    height: min(62dvh, 520px) !important;
+    aspect-ratio: 3 / 4 !important;
+    max-width: 100% !important;
+  }
+  #hostStepPromo .promo-frame-img {
+    position: relative !important;
+    z-index: 1 !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+  #hostStepPromo .promo-qr-slot {
+    position: absolute !important;
+    z-index: 3 !important;
+    left: 26.9% !important;
+    top: 32.8% !important;
+    width: 45.6% !important;
+    height: 34.4% !important;
+    background: #ffffff !important;
+    border: 2px solid #374151 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 3% !important;
+  }
+  #hostStepPromo .promo-qr-slot img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    display: block !important;
+  }
+  #hostStepPromo .promo-pin-slot {
+    position: absolute !important;
+    z-index: 4 !important;
+    left: 28.1% !important;
+    top: 71.2% !important;
+    width: 44.4% !important;
+    height: 7.9% !important;
+    background: #ffffff !important;
+    border: 2px solid #374151 !important;
+    color: #1f2937 !important;
+    font-family: "Denk One", sans-serif !important;
+    font-weight: 700 !important;
+    font-size: clamp(18px, 3vw, 30px) !important;
+    letter-spacing: 0.16em !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
 </style></style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Denk+One&family=Monoton&display=swap" />
 </head>
@@ -1433,10 +1494,13 @@ function hostRollPool() {
 function renderQrInto(container, joinUrl, size) {
   if (!container) return;
   const remoteUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=2&data=${encodeURIComponent(joinUrl)}`;
-  const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/><rect x="8" y="8" width="24" height="24" fill="#240538"/><rect x="68" y="8" width="24" height="24" fill="#240538"/><rect x="8" y="68" width="24" height="24" fill="#240538"/><rect x="42" y="42" width="16" height="16" fill="#3b0d59"/></svg>`)}`;
+  const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/><rect x="8" y="8" width="24" height="24" fill="#1f2937"/><rect x="68" y="8" width="24" height="24" fill="#1f2937"/><rect x="8" y="68" width="24" height="24" fill="#1f2937"/><rect x="42" y="42" width="16" height="16" fill="#374151"/></svg>`)}`;
   container.innerHTML = `<img width="${size}" height="${size}" alt="QR" src="${remoteUrl}" />`;
   const img = container.querySelector("img");
-  if (img) img.onerror = () => { img.src = fallbackSvg; };
+  if (img) {
+    img.referrerPolicy = "no-referrer";
+    img.onerror = () => { img.src = fallbackSvg; };
+  }
 }
 
 function hostSetRound() {
