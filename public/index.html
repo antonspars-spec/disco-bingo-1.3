@@ -1498,7 +1498,16 @@ function connectWs() {
     if (msg.type === "SPOTIFY_SYNCED" && spotifySyncResolver) {
       const fn = spotifySyncResolver; spotifySyncResolver = null; fn(msg);
     }
-    if (msg.type === "ROOM_STATE") { latestRoom = msg.room; renderRoom(msg.room, msg.me || null); }
+    if (msg.type === "ROOM_STATE") {
+      latestRoom = msg.room;
+      if (msg.me && role === "player") {
+        const pinIn = document.getElementById("joinPinInput");
+        const nameIn = document.getElementById("joinNameInput");
+        if (pinIn && !pinIn.value) pinIn.value = msg.room.pin || "";
+        if (nameIn && !nameIn.value) nameIn.value = msg.me.name || "";
+      }
+      renderRoom(msg.room, msg.me || null);
+    }
   });
   ws.addEventListener("close", () => {
     if (reconnectTimer) clearTimeout(reconnectTimer);
@@ -1864,15 +1873,41 @@ function renderRoom(room, me) {
       ? room.players.map(p => `<div class="player-row"><div><strong>${esc(p.name)}</strong> · #${p.sheetNum} · ${p.marksCount}/25</div><div>${p.bingo ? `<span class="bingo-pill">#${p.bingoOrderNum}</span>` : ""}</div></div>`).join("")
       : `<div style="color:#5b4b6b;">Noch keine Spieler.</div>`;
   }
-  if (role === "player" && me) {
+  if (role === "player") {
     document.getElementById("navHostBtn").classList.add("hidden");
-    const playedSet = new Set(room.playedSongIds || []);
-    const verifiedMarks = me.sheetSongs.filter((s, idx) => me.marks[idx] && playedSet.has(s.id)).length;
-    document.getElementById("playerStatus").textContent = `${me.name} · PIN ${room.pin} · Sheet #${me.sheetNum} · ${me.marks.filter(Boolean).length}/25 markiert (${verifiedMarks} gespielt)`;
+    const gridEl = document.getElementById("playerGrid");
+    const statusEl = document.getElementById("playerStatus");
     const pb = document.getElementById("playerBanner");
-    if (room.gameOver) { pb.textContent = "Die Runde wurde beendet."; pb.classList.add("show"); }
-    else pb.classList.remove("show");
-    document.getElementById("playerGrid").innerHTML = me.sheetSongs.map((s, idx) => `<div class="cell ${me.marks[idx] ? "marked" : ""}" onclick="playerToggleCell(${idx})"><strong>${esc(s.title)}</strong><span>${esc(s.artist)}</span></div>`).join("");
+    if (!me || !Array.isArray(me.sheetSongs) || me.sheetSongs.length === 0) {
+      if (statusEl && (!statusEl.textContent || statusEl.textContent.includes("Verbinde"))) {
+        statusEl.textContent = currentLang === "en"
+          ? `Connected to room ${room.pin}, waiting for card…`
+          : `Verbunden mit Raum ${room.pin}, warte auf Bingokarte…`;
+      }
+      if (gridEl) gridEl.innerHTML = "";
+    } else {
+      const playedSet = new Set(room.playedSongIds || []);
+      const verifiedMarks = me.sheetSongs.filter((s, idx) => me.marks && me.marks[idx] && playedSet.has(s.id)).length;
+      const markedCount = (me.marks || []).filter(Boolean).length;
+      if (statusEl) {
+        statusEl.textContent = currentLang === "en"
+          ? `${me.name} · PIN ${room.pin} · Sheet #${me.sheetNum} · ${markedCount}/25 marked (${verifiedMarks} played)`
+          : `${me.name} · PIN ${room.pin} · Sheet #${me.sheetNum} · ${markedCount}/25 markiert (${verifiedMarks} gespielt)`;
+      }
+      if (pb) {
+        if (room.gameOver) {
+          pb.textContent = currentLang === "en" ? "The round has ended." : "Die Runde wurde beendet.";
+          pb.classList.add("show");
+        } else {
+          pb.classList.remove("show");
+        }
+      }
+      if (gridEl) {
+        gridEl.innerHTML = me.sheetSongs.map((s, idx) =>
+          `<div class="cell ${(me.marks && me.marks[idx]) ? "marked" : ""}" onclick="playerToggleCell(${idx})"><strong>${esc(s.title)}</strong><span>${esc(s.artist)}</span></div>`
+        ).join("");
+      }
+    }
   }
 }
 
