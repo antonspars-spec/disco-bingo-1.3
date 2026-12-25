@@ -283,7 +283,7 @@
     padding: 6px 18px;
   }
 
-  /* Party-Promo: reklame.png mit exakten Ausschnitten (ohne Scrollen) */
+  /* Party-Promo: reklame.png als echtes <img> mit transparenten Slots */
   #hostStepPromo.section-box {
     gap: 6px;
     padding: 10px 12px;
@@ -302,11 +302,17 @@
   }
   .reklame-board {
     position: relative;
-    height: min(52dvh, 420px);
+    height: min(56dvh, 450px);
     aspect-ratio: 3 / 4;
     max-width: 100%;
-    background: url("/assets/reklame.png") center / 100% 100% no-repeat;
     flex-shrink: 1;
+  }
+  .reklame-bg-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    pointer-events: none;
   }
   .reklame-qr-slot {
     position: absolute;
@@ -314,7 +320,7 @@
     top: 32.8%;
     width: 45.6%;
     height: 34.4%;
-    background: #fff;
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -333,8 +339,8 @@
     top: 71.2%;
     width: 44.4%;
     height: 7.9%;
-    background: #240538;
-    color: #fef08a;
+    background: transparent;
+    color: #240538;
     font-family: 'Rambros', 'Space Grotesk', sans-serif;
     font-size: clamp(18px, 3.2vw, 30px);
     line-height: 1;
@@ -476,10 +482,13 @@
           <div class="btn-row">
             <input id="spotifyUrlInput" type="url" placeholder="https://open.spotify.com/playlist/..." oninput="onSpotifyInputChange()" />
             <button type="button" id="spotifyLoadBtn" onclick="loadSpotifyPlaylist()">Playlist laden</button>
-            <button type="button" id="residentDjBtn" onclick="useResidentDjPlaylist()">Resident DJ anfragen</button>
+            <button type="button" id="residentDjBtn" onclick="useResidentDjPlaylist()" style="display:inline-flex;align-items:center;gap:8px;">
+              <img src="/assets/resident.png" alt="Resident DJ" style="width:28px;height:28px;object-fit:contain;border-radius:4px;" />
+              <span>Resident DJ anfragen</span>
+            </button>
           </div>
           <div id="spotifyPrivateAlert" class="alert-warn hidden">
-            Diese Playlist ist nicht öffentlich oder konnte nicht geladen werden. Stelle die Playlist auf Spotify auf <strong>„Öffentlich“</strong> oder nutze <strong>Resident DJ anfragen</strong>.
+            Playlist konnte nicht direkt ausgelesen werden (Spotify-Limit/CORS). Nutze <strong>Resident DJ anfragen</strong> oder versuche es erneut.
           </div>
           <div id="spotifyLoader" class="loading-card hidden">
             <div style="flex:1;">
