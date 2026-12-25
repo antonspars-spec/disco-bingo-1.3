@@ -1,7 +1,6 @@
 
 
 
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -1205,6 +1204,10 @@
             <h2>Schritt 1 · Spotify-Playlist</h2>
             <span class="section-tag">Automatischer Import</span>
           </div>
+          <div style="border:2px dashed var(--plum-deep);padding:12px;text-align:center;flex-shrink:0;">
+            <button type="button" class="primary" onclick="connectSpotify()">Mit Spotify verknüpfen</button>
+            <div id="spotifyPlaylists" style="max-height:30vh;overflow-y:auto;display:grid;gap:6px;margin-top:8px;"></div>
+          </div>
           <label for="spotifyUrlInput">Öffentliche Spotify-Playlist (Link)</label>
           <div class="row" style="gap:8px;align-items:center;"><input id="spotifyUrl" type="url" placeholder="https://open.spotify.com/playlist/..." oninput="onSpotifyInputChange()" style="flex:1;min-width:0;" /></div>
           <div class="choice-grid" style="align-self:center"><div class="choice-col"><img src="/assets/koffer.webp" alt="" /><button type="button" id="spotifyLoadBtn" class="choice-card" onclick="loadSpotifyPlaylist()"><span class="choice-label">Playlist laden</span></button></div><div class="choice-col"><img src="/assets/resident.webp" alt="" /><button type="button" id="residentDjBtn" class="choice-card" onclick="useResidentDjPlaylist()"><span class="choice-label">Resident DJ anfragen</span></button></div></div>
@@ -1354,6 +1357,7 @@
             <h2>Spieler-Karte</h2>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <button type="button" id="playerStartBtn" onclick="goToStartScreen()">Startseite</button>
+<button type="button" class="beige" onclick="openOwnRoom()">Eigenen Raum aufmachen</button>
               <span class="section-tag">Selbst markieren</span>
             </div>
           </div>
@@ -1498,6 +1502,14 @@ function connectWs() {
   ws.addEventListener("message", (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === "COUNTDOWN") showCountdown(msg.seconds);
+    if (msg.type === "COUNTDOWN_STOP") stopCountdown();
+    if (msg.type === "SPOTIFY_AUTH") { if (spotifyPopup) spotifyPopup.location = msg.url; return; }
+    if (msg.type === "SPOTIFY_CONNECTED") { sendWs({ type: "HOST_SPOTIFY_PLAYLISTS" }); return; }
+    if (msg.type === "SPOTIFY_PLAYLISTS") { showPlaylists(msg.lists); return; }
+    if (msg.code === "ROOM_EXPIRED") {
+      clearHostSession(); playerPin = null; localStorage.removeItem("db_player_pin");
+      alert(msg.message); location.href = location.pathname; return;
+    }
     if (msg.type === "ERROR") {
       if (role === "host" && Date.now() - countdownSentAt < 2000) { console.warn("Server kennt HOST_COUNTDOWN noch nicht"); return; }
       if (msg.code === "INVALID_HOST_SESSION" && role === "host") { clearHostSession(); pendingHostCreate = false; sendWs({ type: "HOST_CREATE" }); return; }
@@ -1581,6 +1593,34 @@ function chooseSchwoofMode() {
   if (playerPin) document.getElementById("joinPinInput").value = playerPin;
   if (playerName) document.getElementById("joinNameInput").value = playerName;
   chooseRole("player");
+}
+
+let spotifyPopup = null;
+function connectSpotify() {
+  spotifyPopup = window.open("", "spotifyLogin", "width=480,height=720");
+  if (!spotifyPopup) return alert("Bitte erlaube Pop-ups für diese Seite.");
+  sendWs({ type: "HOST_SPOTIFY_LOGIN" });
+}
+
+function showPlaylists(lists) {
+  const box = document.getElementById("spotifyPlaylists");
+  box.textContent = lists.length ? "" : "Keine Playlists gefunden.";
+  for (const p of lists) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = p.name;
+    b.onclick = () => {
+      document.getElementById("spotifyUrl").value = `https://open.spotify.com/playlist/${p.id}`;
+      onSpotifyInputChange();
+      loadSpotifyPlaylist();
+    };
+    box.appendChild(b);
+  }
+}
+
+function openOwnRoom() {
+  history.replaceState(null, "", location.pathname); // PIN aus dem Link entfernen
+  playerPin = null; localStorage.removeItem("db_player_pin");
+  startHost(true);
 }
 
 function startHost(forceNew = false) {
@@ -2205,6 +2245,7 @@ function initProjectorModeIfNeeded() {
       <div class="pj-slot pj-pin"><span id="projectorPin">------</span></div>
       <img class="pj-frame" src="/assets/reklame.webp" alt="" />
     </div>
+    <div class="pj-head"><div class="splash-title">Disco Bingo</div><img src="/assets/kugl.webp" alt="" class="splash-kugel" /></div>
     <div id="projectorBingoOverlay">
       <div id="projectorBingoText">BINGO!</div>
       <div id="projectorBingoSub"></div>
@@ -2243,6 +2284,9 @@ function initProjectorModeIfNeeded() {
   attachVideoWithGifFallback(videos.platte, "platte");
   attachVideoWithGifFallback(videos.wenden, "wenden");
   attachVideoWithGifFallback(videos.asche, "asche");
+  const VIDEO_SPEED = 1.5; // Abspieltempo der Videos
+  Object.values(videos).forEach(v => { v.defaultPlaybackRate = v.playbackRate = VIDEO_SPEED; });
+  videos.wenden.pause?.(); videos.asche.pause?.();
 
   const qrEl = document.getElementById("projectorQr");
   const pinEl = document.getElementById("projectorPin");
@@ -2268,6 +2312,7 @@ function initProjectorModeIfNeeded() {
         if (typeof el.play === "function") el.play().catch(() => {});
       } else {
         el.classList.remove("active");
+        el.pause?.(); // nur ein Video gleichzeitig dekodieren
       }
     });
   }
@@ -2301,6 +2346,8 @@ function initProjectorModeIfNeeded() {
 
   function applyProjectorState(payload, silent) {
     if (!payload) return;
+    const ownPin = params.get("pin");
+    if (ownPin && payload.pin !== ownPin) return;
     if (payload.seq && payload.seq === lastSeq) return;
     if (payload.seq) lastSeq = payload.seq;
 
@@ -2314,7 +2361,7 @@ function initProjectorModeIfNeeded() {
 
     if ("songId" in payload && !("initial" in payload)) {
       const songId = payload.songId ?? null;
-      if (lastSongId !== undefined && songId !== null && songId !== lastSongId) triggerSongTransition();
+      if (lastSongId !== undefined && songId !== null && songId !== lastSongId) { clearTransitionTimers(); showClip("platte"); }
       lastSongId = songId;
     }
 
@@ -2350,6 +2397,7 @@ function initProjectorModeIfNeeded() {
 
   if (projectorChannel) {
     projectorChannel.onmessage = (event) => {
+      if (event.data?.type === "FLIP" && event.data.pin === pinEl.textContent) triggerSongTransition();
       if (event.data && event.data.type === "PROJECTOR_STATE") {
         applyProjectorState(event.data.payload);
       }
@@ -2370,6 +2418,17 @@ function initProjectorModeIfNeeded() {
 }
 
 initProjectorModeIfNeeded();
+
+// Ab Sekunde 27 im Host-Player: Platte wenden (einmal pro Song)
+let flipDone = "";
+if (!__isProjectorMode) document.addEventListener("timeupdate", e => {
+  const a = e.target;
+  if (a.id !== "hostAudioPlayer") return;
+  if (a.currentTime < 27) { flipDone = ""; return; }
+  if (flipDone === a.src) return;
+  flipDone = a.src;
+  projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin });
+}, true);
 
 // ---- Countdown & Auto-Play ----
 var countdownSentAt = 0, countdownTimer = null;
@@ -2439,6 +2498,7 @@ function stopAutoPlay() {
   autoOn = false;
   clearInterval(autoLoop); stopCountdown();
   projectorChannel?.postMessage({ type: "COUNTDOWN_STOP" });
+  sendWs({ type: "HOST_COUNTDOWN_STOP" });
   document.getElementById("hostAudioPlayer").pause();
   document.getElementById("autoPlayBtn").textContent = "Auto-Play starten";
 }
@@ -3077,6 +3137,12 @@ function goToStartScreen() {
   .pj-pin { left: 28.1%; top: 71.2%; width: 44.4%; height: 7.9%; }
   html body .pj-qr #projectorQr { width: 100%; height: 100%; }
   html body .pj-pin #projectorPin { font-size: 17cqw; letter-spacing: .1em; color: #1f2937; text-shadow: none; }
+  html body #projectorJoinBox { left: 1vw; top: 0; height: min(68vh, 40vw); }
+  .pj-frame { object-position: top; }
+  html body #projectorTitle { display: none; }
+  .pj-head { z-index: 14; position: fixed; top: 2vh; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1vh; white-space: nowrap; }
+  .pj-head .splash-title { font-size: 7vh; }
+  .pj-head .splash-kugel { width: 22vh; height: 22vh; }
 </style>
 <style>
   /* Beige: Navigation und Einstellungen. Lila: Aktionen */
