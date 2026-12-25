@@ -1291,6 +1291,7 @@
             <h2>Start</h2>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <button type="button" id="hostProjectBtn" onclick="openProjectorTab()" title="Auf Beamer / Zweitbildschirm in neuem Tab projizieren"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><rect x="2" y="7" width="14" height="10" rx="2"/><circle cx="7" cy="12" r="2"/><polygon points="16,10 22,7 22,17 16,14"/><line x1="6" y1="20" x2="12" y2="20"/><line x1="9" y1="17" x2="9" y2="20"/></svg>Beamer / TV</button>
+              <button type="button" id="autoPlayBtn" onclick="toggleAutoPlay()">Auto-Play starten</button>
               <span class="section-tag">Live-Runde</span>
             </div>
           </div>
@@ -1496,7 +1497,9 @@ function connectWs() {
   });
   ws.addEventListener("message", (ev) => {
     const msg = JSON.parse(ev.data);
+    if (msg.type === "COUNTDOWN") showCountdown(msg.seconds);
     if (msg.type === "ERROR") {
+      if (role === "host" && Date.now() - countdownSentAt < 2000) { console.warn("Server kennt HOST_COUNTDOWN noch nicht"); return; }
       if (msg.code === "INVALID_HOST_SESSION" && role === "host") { clearHostSession(); pendingHostCreate = false; sendWs({ type: "HOST_CREATE" }); return; }
       const ps = document.getElementById("playerStatus");
       const translatedMsg = typeof translateServerError === "function" ? translateServerError(msg.message) : msg.message;
@@ -1703,8 +1706,8 @@ function enterPartyPlayerPage() {
   if (latestRoom) renderRoom(latestRoom, null);
 }
 
-function hostEndRound() { sendWs({ type: "HOST_END_ROUND" }); }
-function hostResetRound() { roundStarted = false; songPlayedOnce = false; sendWs({ type: "HOST_RESET_ROUND" }); startTitleMusic(); }
+function hostEndRound() { if (autoOn) stopAutoPlay(); sendWs({ type: "HOST_END_ROUND" }); }
+function hostResetRound() { if (autoOn) stopAutoPlay(); roundStarted = false; songPlayedOnce = false; sendWs({ type: "HOST_RESET_ROUND" }); startTitleMusic(); }
 
 function toSpotifyEmbedUrl(url) {
   if (!url) return "";
@@ -2074,7 +2077,7 @@ function initProjectorModeIfNeeded() {
       position: fixed;
       left: 3.5vw;
       bottom: 4vh;
-      z-index: 5;
+      z-index: 13;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -2202,6 +2205,7 @@ function initProjectorModeIfNeeded() {
   const bingoSub = document.getElementById("projectorBingoSub");
 
   let lastSongId;
+  let nextClip = "wenden";
   let lastEventId;
   let lastSeq = 0;
   let transitionTimers = [];
@@ -2229,10 +2233,10 @@ function initProjectorModeIfNeeded() {
 
   function triggerSongTransition() {
     clearTransitionTimers();
-    showClip("wenden");
-    const t1 = setTimeout(() => showClip("asche"), 2400);
-    const t2 = setTimeout(() => showClip("platte"), 4800);
-    transitionTimers.push(t1, t2);
+    // pro Songwechsel abwechselnd wenden und asche, danach zurueck zur Grundstellung
+    showClip(nextClip);
+    nextClip = nextClip === "wenden" ? "asche" : "wenden";
+    transitionTimers.push(setTimeout(() => showClip("platte"), 2400));
   }
 
   function hideBingo() {
@@ -2263,9 +2267,6 @@ function initProjectorModeIfNeeded() {
     const eventId = ev ? `${ev.kind}-${ev.ts}` : "";
     const isNew = eventId !== lastEventId;
     lastEventId = eventId;
-
-    // QR & PIN bleiben weg, solange es in der Runde ein Bingo gibt
-    joinBox.classList.toggle("hidden-bingo", Boolean(payload.bingoActive));
 
     if (!payload.bingoActive) hideBingo();
     else if (!silent && isNew && ev && (ev.kind === "BINGO" || ev.kind === "GAME_OVER")) {
@@ -2314,6 +2315,84 @@ function initProjectorModeIfNeeded() {
 }
 
 initProjectorModeIfNeeded();
+
+// ---- Countdown & Auto-Play ----
+var countdownSentAt = 0, countdownTimer = null;
+var autoOn = false, autoBusy = false, autoIdle = 0, autoLoop = null, autoSkip = new Set();
+
+function showCountdown(seconds = 10, done) {
+  if (countdownTimer) return;
+  const box = document.createElement("div");
+  box.id = "countdownBox";
+  box.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(9,3,18,.88);color:#fff6ff;text-shadow:0 0 10px #ff2df5,0 0 30px #ff2df5,0 0 70px #b517ff;text-align:center;";
+  box.innerHTML = '<div style="font-family:Monoton,sans-serif;font-size:11vw;line-height:1.2">DISCO BINGO</div><div style="font-family:Monoton,sans-serif;font-size:36vmin;line-height:1.2"></div>';
+  document.body.appendChild(box);
+  const end = Date.now() + seconds * 1000;
+  const tick = () => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    box.lastChild.textContent = Math.max(left, 0);
+    if (left < 0) { stopCountdown(); if (done) done(); }
+  };
+  tick();
+  countdownTimer = setInterval(tick, 200);
+}
+function stopCountdown() {
+  clearInterval(countdownTimer); countdownTimer = null;
+  document.getElementById("countdownBox")?.remove();
+}
+if (__isProjectorMode && projectorChannel) projectorChannel.addEventListener("message", e => {
+  if (e.data?.type === "COUNTDOWN") showCountdown(e.data.seconds);
+  if (e.data?.type === "COUNTDOWN_STOP") stopCountdown();
+});
+
+function toggleAutoPlay() {
+  if (autoOn) return stopAutoPlay();
+  autoOn = true; autoIdle = 0; autoSkip.clear();
+  document.getElementById("autoPlayBtn").textContent = "Auto-Play stoppen";
+  stopTitleMusic();
+  document.getElementById("hostAudioPlayer").pause();
+  countdownSentAt = Date.now();
+  sendWs({ type: "HOST_COUNTDOWN", seconds: 10 });
+  projectorChannel?.postMessage({ type: "COUNTDOWN", seconds: 10 });
+  showCountdown(10, () => { autoNext(); autoLoop = setInterval(autoWatch, 1000); });
+}
+function stopAutoPlay() {
+  autoOn = false;
+  clearInterval(autoLoop); stopCountdown();
+  projectorChannel?.postMessage({ type: "COUNTDOWN_STOP" });
+  document.getElementById("hostAudioPlayer").pause();
+  document.getElementById("autoPlayBtn").textContent = "Auto-Play starten";
+}
+// Naechster Song, sobald nichts mehr laeuft (Ende, 1-Minuten-Stopp oder nach Bingo)
+function autoWatch() {
+  if (latestRoom?.gameOver) return stopAutoPlay();
+  const audio = document.getElementById("hostAudioPlayer");
+  const bingo = document.getElementById("overlay").classList.contains("show");
+  autoIdle = (audio.paused && !autoBusy && !bingo) ? autoIdle + 1 : 0;
+  if (autoIdle >= 2) autoNext();
+}
+async function autoNext() {
+  if (!autoOn || autoBusy) return;
+  autoBusy = true; autoIdle = 0;
+  const pool = new Set(latestRoom?.poolSongIds || []);
+  const open = (latestRoom?.songs || []).filter(s => !s.played && !autoSkip.has(s.id) && (!pool.size || pool.has(s.id)));
+  if (!open.length) { autoBusy = false; return stopAutoPlay(); }
+  const song = open[Math.floor(Math.random() * open.length)];
+  autoSkip.add(song.id);
+  try {
+    // erst pruefen, ob es eine Preview gibt, sonst Song ueberspringen
+    const res = await fetch(`/api/audio-preview?title=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}`);
+    if ((await res.json()).previewUrl && autoOn) {
+      await hostPlayAndToggle(song.id);
+      // Browser blockiert oder Datei defekt: stoppen, statt den ganzen Pool abzuhaken
+      if (autoOn && document.getElementById("hostAudioPlayer").paused) {
+        stopAutoPlay();
+        document.getElementById("audioHint").textContent = "Wiedergabe fehlgeschlagen. Auto-Play wurde gestoppt.";
+      }
+    }
+  } catch {}
+  autoBusy = false;
+}
 
 </script>
 
@@ -2639,6 +2718,7 @@ function restoreMobileScrollState() {
 }
 
 function pauseAllAudioOnLeave() {
+  if (autoOn) return;
   try {
     musicWasPlayingBeforeHide = !titleMusicAudio.paused;
     if (musicWasPlayingBeforeHide) titleMusicAudio.pause();
