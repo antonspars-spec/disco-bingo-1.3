@@ -1,0 +1,703 @@
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { WebSocketServer } = require("ws");
+
+const PORT = process.env.PORT || 3000;
+const BINGO_GOAL = 5;
+const STATE_FILE = path.join(__dirname, "rooms.json");
+
+const DEFAULT_SONGS = [
+  ["Dancing Queen","ABBA"],["Gimme! Gimme! Gimme!","ABBA"],["Stayin' Alive","Bee Gees"],["Night Fever","Bee Gees"],
+  ["I Will Survive","Gloria Gaynor"],["Le Freak","Chic"],["Good Times","Chic"],["September","Earth, Wind & Fire"],
+  ["Boogie Wonderland","Earth, Wind & Fire"],["Disco Inferno","The Trammps"],["Y.M.C.A.","Village People"],["Macho Man","Village People"],
+  ["Funkytown","Lipps Inc."],["Super Freak","Rick James"],["Play That Funky Music","Wild Cherry"],["Hot Stuff","Donna Summer"],
+  ["I Feel Love","Donna Summer"],["Bad Girls","Donna Summer"],["We Are Family","Sister Sledge"],["He's the Greatest Dancer","Sister Sledge"],
+  ["Blame It on the Boogie","The Jacksons"],["Shake Your Body","The Jacksons"],["Billie Jean","Michael Jackson"],["Beat It","Michael Jackson"],
+  ["Thriller","Michael Jackson"],["Don't Stop 'Til You Get Enough","Michael Jackson"],["Rock with You","Michael Jackson"],["I Wanna Dance with Somebody","Whitney Houston"],
+  ["Girls Just Want to Have Fun","Cyndi Lauper"],["Take On Me","a-ha"],["Tainted Love","Soft Cell"],["Sweet Dreams","Eurythmics"],
+  ["Blue Monday","New Order"],["Bette Davis Eyes","Kim Carnes"],["Karma Chameleon","Culture Club"],["Wake Me Up Before You Go-Go","Wham!"],
+  ["Careless Whisper","George Michael"],["Like a Virgin","Madonna"],["Material Girl","Madonna"],["Into the Groove","Madonna"],
+  ["Vogue","Madonna"],["Rhythm Is a Dancer","Snap!"],["What Is Love","Haddaway"],["Pump Up the Jam","Technotronic"],
+  ["Show Me Love","Robin S."],["Be My Lover","La Bouche"],["Blue (Da Ba Dee)","Eiffel 65"],["Believe","Cher"],
+  ["Music Sounds Better with You","Stardust"],["One More Time","Daft Punk"],["Get Lucky","Daft Punk"],["Around the World","Daft Punk"],
+  ["Harder, Better, Faster, Stronger","Daft Punk"],["Can't Get You Out of My Head","Kylie Minogue"],["Murder on the Dancefloor","Sophie Ellis-Bextor"],["Toxic","Britney Spears"],
+  ["Hung Up","Madonna"],["Crazy in Love","Beyoncé"],["Single Ladies","Beyoncé"],["Uptown Funk","Mark Ronson ft. Bruno Mars"],
+  ["24K Magic","Bruno Mars"],["Treasure","Bruno Mars"],["Can't Stop the Feeling!","Justin Timberlake"],["Happy","Pharrell Williams"],
+  ["Blinding Lights","The Weeknd"],["Save Your Tears","The Weeknd"],["Levitating","Dua Lipa"],["Don't Start Now","Dua Lipa"],
+  ["Physical","Dua Lipa"],["Flowers","Miley Cyrus"],["As It Was","Harry Styles"],["Watermelon Sugar","Harry Styles"],
+  ["About Damn Time","Lizzo"],["Juice","Lizzo"],["Say So","Doja Cat"],["Kiss Me More","Doja Cat"],
+  ["I'm Good (Blue)","David Guetta & Bebe Rexha"],["Titanium","David Guetta ft. Sia"],["Levels","Avicii"],["Wake Me Up","Avicii"],
+  ["Don't You Worry Child","Swedish House Mafia"],["We Found Love","Rihanna"],["Umbrella","Rihanna"],["Only Girl (In the World)","Rihanna"],
+  ["Poker Face","Lady Gaga"],["Bad Romance","Lady Gaga"],["Just Dance","Lady Gaga"],["Firework","Katy Perry"],
+  ["Teenage Dream","Katy Perry"],["Call Me Maybe","Carly Rae Jepsen"],["Shake It Off","Taylor Swift"],["Blank Space","Taylor Swift"],
+  ["Mr. Brightside","The Killers"],["Seven Nation Army","The White Stripes"],["Valerie","Amy Winehouse"],["Rehab","Amy Winehouse"],
+  ["Macarena","Los del Río"],["Cotton Eye Joe","Rednex"],["Major Tom","Peter Schilling"],["99 Luftballons","Nena"]
+];
+
+const WIN_LINES = [
+  [0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],
+  [0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],
+  [0,6,12,18,24],[4,8,12,16,20]
+];
+
+function checkBingo(marks, sheetIds, songs) {
+  const playedIds = new Set((songs || []).filter(s => s.played).map(s => s.id));
+  return WIN_LINES.some(line =>
+    line.every(i => {
+      if (!marks[i]) return false;
+      const songId = sheetIds && sheetIds[i];
+      return songId ? playedIds.has(songId) : false;
+    })
+  );
+}
+
+function defaultPoolSizeFor(count) {
+  const n = Math.max(20, Math.min(100, Number(count) || 20));
+  if (n <= 50) return 70;
+  if (n <= 80) return 80;
+  return 100;
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function makeRoom(pin) {
+  return {
+    pin,
+    hostToken: crypto.randomBytes(12).toString("hex"),
+    locked: false,
+    gameOver: false,
+    participants: 20,
+    poolSize: 70,
+    duration: 60,
+    spotifyUrl: "",
+    songs: DEFAULT_SONGS.map(([title, artist], i) => ({ id: i + 1, title, artist, played: false, spotifyUri: null })),
+    poolSongIds: [],
+    currentSongId: null,
+    sheets: {},
+    players: {},
+    bingoOrder: [],
+    lastEvent: null,
+    clients: new Set()
+  };
+}
+
+const rooms = new Map();
+let saveTimer = null;
+
+function scheduleSave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const dump = {};
+      for (const [pin, r] of rooms.entries()) {
+        dump[pin] = {
+          pin: r.pin,
+          hostToken: r.hostToken,
+          locked: r.locked,
+          gameOver: r.gameOver,
+          participants: r.participants,
+          poolSize: r.poolSize,
+          duration: r.duration,
+          spotifyUrl: r.spotifyUrl,
+          songs: r.songs,
+          poolSongIds: r.poolSongIds,
+          currentSongId: r.currentSongId,
+          sheets: r.sheets,
+          players: r.players,
+          bingoOrder: r.bingoOrder,
+          lastEvent: r.lastEvent
+        };
+      }
+      fs.writeFileSync(STATE_FILE, JSON.stringify(dump), "utf-8");
+    } catch {}
+  }, 300);
+}
+
+function loadSavedRooms() {
+  try {
+    if (!fs.existsSync(STATE_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(STATE_FILE, "utf-8"));
+    for (const [pin, r] of Object.entries(raw || {})) {
+      rooms.set(pin, {
+        ...makeRoom(pin),
+        ...r,
+        clients: new Set()
+      });
+    }
+  } catch {}
+}
+loadSavedRooms();
+
+function generatePin() {
+  let pin = "";
+  do {
+    pin = String(Math.floor(100000 + Math.random() * 900000));
+  } while (rooms.has(pin));
+  return pin;
+}
+
+function hostRoomState(room) {
+  const playersList = Object.values(room.players).map(p => ({
+    id: p.id,
+    name: p.name,
+    sheetNum: p.sheetNum,
+    marksCount: p.marks.filter(Boolean).length,
+    bingo: p.bingo,
+    bingoOrderNum: p.bingoOrderNum || null
+  }));
+  return {
+    pin: room.pin,
+    locked: room.locked,
+    gameOver: room.gameOver,
+    bingoGoal: BINGO_GOAL,
+    participants: room.participants,
+    duration: room.duration,
+    poolSize: Math.min(room.poolSize || defaultPoolSizeFor(room.participants), room.songs.length),
+    poolSongIds: room.poolSongIds || [],
+    spotifyUrl: room.spotifyUrl || "",
+    songs: room.songs,
+    currentSongId: room.currentSongId,
+    players: playersList,
+    bingoOrder: room.bingoOrder,
+    lastEvent: room.lastEvent
+  };
+}
+
+function playerRoomState(room) {
+  return {
+    pin: room.pin,
+    locked: room.locked,
+    gameOver: room.gameOver,
+    bingoGoal: BINGO_GOAL,
+    bingoOrder: room.bingoOrder || [],
+    lastEvent: room.lastEvent || null,
+    playedSongIds: (room.songs || []).filter(s => s.played).map(s => s.id)
+  };
+}
+
+function send(ws, payload) {
+  if (ws.readyState === 1) ws.send(JSON.stringify(payload));
+}
+
+function broadcastRoom(room) {
+  const hostBase = hostRoomState(room);
+  const playerBase = playerRoomState(room);
+  for (const client of room.clients) {
+    if (client.role === "player" && client.playerId && room.players[client.playerId]) {
+      const p = room.players[client.playerId];
+      const sheetIds = room.sheets[p.sheetNum] || [];
+      send(client.ws, {
+        type: "ROOM_STATE",
+        room: playerBase,
+        me: {
+          id: p.id,
+          name: p.name,
+          sheetNum: p.sheetNum,
+          marks: p.marks,
+          sheetSongs: sheetIds.map(id => {
+            const s = room.songs.find(x => x.id === id);
+            return s ? { id: s.id, title: s.title, artist: s.artist } : null;
+          }).filter(Boolean)
+        }
+      });
+    } else {
+      send(client.ws, { type: "ROOM_STATE", room: hostBase });
+    }
+  }
+  scheduleSave();
+}
+
+function decodeHtml(str) {
+  return String(str || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
+function extractTracksFromNextData(data) {
+  const tracks = [];
+  const entity = data?.props?.pageProps?.state?.data?.entity;
+  const rawList =
+    entity?.trackList ||
+    entity?.tracks?.items ||
+    entity?.playlist?.tracks?.items ||
+    [];
+
+  for (const item of rawList) {
+    const t = item?.track || item;
+    if (!t) continue;
+    const title = String(t.title || t.name || "").trim();
+    if (!title) continue;
+    let artist = "Artist";
+    if (typeof t.subtitle === "string" && t.subtitle.trim()) {
+      artist = t.subtitle.trim();
+    } else if (Array.isArray(t.artists) && t.artists.length) {
+      artist = t.artists.map(a => a.name).filter(Boolean).join(", ") || "Artist";
+    }
+    tracks.push({ title: decodeHtml(title), artist: decodeHtml(artist) });
+  }
+  return tracks;
+}
+
+async function fetchSpotifyPlaylistSongs(playlistUrl) {
+  const m = String(playlistUrl || "").match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album)\/([a-zA-Z0-9]+)/);
+  if (!m) throw new Error("Ungültiger Spotify-Playlist-Link.");
+  const kind = m[1];
+  const playlistId = m[2];
+
+  const embedRes = await fetch(`https://open.spotify.com/embed/${kind}/${playlistId}`, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "Accept-Language": "de-DE,de;q=0.9,en;q=0.8"
+    }
+  });
+  if (!embedRes.ok) throw new Error("Spotify-Playlist nicht erreichbar (öffentlich?).");
+  const html = await embedRes.text();
+
+  const tracks = [];
+  const nextMatch = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
+  if (nextMatch) {
+    try {
+      const data = JSON.parse(nextMatch[1]);
+      tracks.push(...extractTracksFromNextData(data));
+    } catch {}
+  }
+
+  // Fallback: parse track rows in embed HTML if __NEXT_DATA__ lacks trackList
+  if (tracks.length < 5) {
+    const titleMatches = [...html.matchAll(/data-testid="track-title"[^>]*>([^<]+)</g)];
+    const artistMatches = [...html.matchAll(/data-testid="track-subtitle"[^>]*>([^<]+)</g)];
+    for (let i = 0; i < titleMatches.length; i++) {
+      tracks.push({
+        title: decodeHtml(titleMatches[i][1].trim()),
+        artist: decodeHtml((artistMatches[i]?.[1] || "Artist").trim())
+      });
+    }
+  }
+
+  // Deduplicate and format
+  const seen = new Set();
+  const unique = [];
+  for (const t of tracks) {
+    const key = `${t.title.toLowerCase()}|${t.artist.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push({ id: unique.length + 1, title: t.title, artist: t.artist, played: false });
+    if (unique.length >= 100) break;
+  }
+
+  if (unique.length < 25) {
+    throw new Error(`Nur ${unique.length} Tracks gefunden (mind. 25 erforderlich oder Playlist ist privat).`);
+  }
+  return unique;
+}
+
+function applyImportedSongs(room, rawSongs, replaceAll = true) {
+  const clean = (Array.isArray(rawSongs) ? rawSongs : [])
+    .map((item, i) => ({
+      id: i + 1,
+      title: String(item.title || `Track ${i + 1}`).trim(),
+      artist: String(item.artist || "Artist").trim(),
+      played: false,
+      spotifyUri: item.spotifyUri || null
+    }))
+    .slice(0, 100);
+  if (clean.length < 25) return { ok: false, error: "Mindestens 25 Songs benötigt." };
+  room.songs = replaceAll ? clean : [...room.songs, ...clean].slice(0, 100).map((s, i) => ({ ...s, id: i + 1 }));
+  room.poolSize = Math.min(room.poolSize || 70, room.songs.length);
+  room.locked = false;
+  room.poolSongIds = [];
+  room.sheets = {};
+  room.currentSongId = null;
+  return { ok: true };
+}
+
+const server = http.createServer(async (req, res) => {
+  const parsed = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  const urlPath = parsed.pathname;
+
+  if (urlPath === "/api/spotify-playlist" && req.method === "GET") {
+    try {
+      const targetUrl = parsed.searchParams.get("url") || "";
+      const songs = await fetchSpotifyPlaylistSongs(targetUrl);
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: true, count: songs.length, songs }));
+    } catch (err) {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: err.message || "Fehler beim Laden der Playlist." }));
+    }
+    return;
+  }
+
+
+  if (urlPath.startsWith("/assets/") && req.method === "GET") {
+    const safeName = path.basename(urlPath);
+    const ext = path.extname(safeName).toLowerCase();
+    const mimeMap = {
+      ".png": "image/png",
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".webp": "image/webp",
+      ".gif": "image/gif",
+      ".svg": "image/svg+xml"
+    };
+    const dirs = [
+      path.join(__dirname, "public", "assets"),
+      path.join(__dirname, "assets")
+    ];
+    for (const dir of dirs) {
+      if (!fs.existsSync(dir)) continue;
+      let filePath = path.join(dir, safeName);
+      if (!fs.existsSync(filePath)) {
+        const match = fs.readdirSync(dir).find(fn => fn.toLowerCase() === safeName.toLowerCase());
+        if (match) filePath = path.join(dir, match);
+      }
+      if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+        res.writeHead(200, { "Content-Type": mimeMap[ext] || "application/octet-stream" });
+        fs.createReadStream(filePath).pipe(res);
+        return;
+      }
+    }
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Asset not found");
+    return;
+  }
+
+  if (urlPath === "/api/audio-preview" && req.method === "GET") {
+    try {
+      const title = parsed.searchParams.get("title") || "";
+      const artist = parsed.searchParams.get("artist") || "";
+      const q = encodeURIComponent(`${title} ${artist}`.trim());
+      const r = await fetch(`https://itunes.apple.com/search?term=${q}&media=music&entity=song&limit=1`);
+      const json = await r.json();
+      const item = json?.results?.[0] || null;
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({
+        ok: true,
+        previewUrl: item?.previewUrl || null,
+        trackViewUrl: item?.trackViewUrl || null,
+        trackName: item?.trackName || title,
+        artistName: item?.artistName || artist
+      }));
+    } catch {
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, previewUrl: null }));
+    }
+    return;
+  }
+
+  if (urlPath === "/" || urlPath === "/index.html") {
+    const filePath = path.join(__dirname, "public", "index.html");
+    fs.readFile(filePath, (err, data) => {
+      if (err) {
+        res.writeHead(500);
+        res.end("Error loading UI");
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(data);
+    });
+    return;
+  }
+
+  if (urlPath.startsWith("/audio/") && req.method === "GET") {
+    const safeName = path.basename(urlPath);
+    const ext = path.extname(safeName).toLowerCase();
+    const mimeMap = {
+      ".mp3": "audio/mpeg",
+      ".wav": "audio/wav",
+      ".ogg": "audio/ogg",
+      ".m4a": "audio/mp4"
+    };
+    const mime = mimeMap[ext];
+    if (!mime) {
+      res.writeHead(404);
+      res.end("Not found");
+      return;
+    }
+    const audioDir = path.join(__dirname, "public", "audio");
+    let filePath = path.join(audioDir, safeName);
+    if (!fs.existsSync(filePath) && fs.existsSync(audioDir)) {
+      const match = fs.readdirSync(audioDir).find(fn => fn.toLowerCase() === safeName.toLowerCase());
+      if (match) filePath = path.join(audioDir, match);
+    }
+    if (!fs.existsSync(filePath)) {
+      res.writeHead(404);
+      res.end("Audio file missing");
+      return;
+    }
+    res.writeHead(200, { "Content-Type": mime });
+    fs.createReadStream(filePath).pipe(res);
+    return;
+  }
+  res.writeHead(404);
+  res.end("Not found");
+});
+
+const wss = new WebSocketServer({ server });
+
+wss.on("connection", (ws) => {
+  let boundClient = null;
+  let boundRoom = null;
+
+  ws.on("message", async (raw) => {
+    let msg;
+    try { msg = JSON.parse(String(raw)); } catch { return; }
+
+    if (msg.type === "HOST_CREATE") {
+      const pin = generatePin();
+      const room = makeRoom(pin);
+      rooms.set(pin, room);
+      boundRoom = room;
+      boundClient = { ws, role: "host", playerId: null };
+      room.clients.add(boundClient);
+      send(ws, { type: "HOST_CREATED", pin, hostToken: room.hostToken });
+      broadcastRoom(room);
+      return;
+    }
+
+    if (msg.type === "HOST_REJOIN") {
+      const room = rooms.get(String(msg.pin || "").trim());
+      if (!room || room.hostToken !== msg.hostToken) {
+        send(ws, {
+          type: "ERROR",
+          code: "INVALID_HOST_SESSION",
+          message: "Host-Raum nicht gefunden oder Token ungültig."
+        });
+        return;
+      }
+      boundRoom = room;
+      boundClient = { ws, role: "host", playerId: null };
+      room.clients.add(boundClient);
+      broadcastRoom(room);
+      return;
+    }
+
+    if (msg.type === "PLAYER_JOIN") {
+      const pin = String(msg.pin || "").trim();
+      const name = String(msg.name || "").trim().slice(0, 28);
+      const room = rooms.get(pin);
+      if (!room) {
+        send(ws, { type: "ERROR", message: "PIN ungültig. Prüfe den Game-PIN vom Host." });
+        return;
+      }
+      if (!room.locked) {
+        send(ws, { type: "ERROR", message: "Der Host hat die Runde noch nicht mit SET gestartet." });
+        return;
+      }
+      if (!name) {
+        send(ws, { type: "ERROR", message: "Bitte einen Namen eingeben." });
+        return;
+      }
+
+      let player = Object.values(room.players).find(p => p.name.toLowerCase() === name.toLowerCase());
+      if (!player) {
+        const usedSheets = new Set(Object.values(room.players).map(p => p.sheetNum));
+        let assigned = 1;
+        for (let s = 1; s <= room.participants; s++) {
+          if (!usedSheets.has(s)) { assigned = s; break; }
+        }
+        const id = crypto.randomBytes(6).toString("hex");
+        player = {
+          id,
+          name,
+          sheetNum: assigned,
+          marks: Array(25).fill(false),
+          bingo: false,
+          bingoOrderNum: null
+        };
+        room.players[id] = player;
+      }
+
+      boundRoom = room;
+      boundClient = { ws, role: "player", playerId: player.id };
+      room.clients.add(boundClient);
+      broadcastRoom(room);
+      return;
+    }
+
+    if (!boundRoom || !boundClient) return;
+
+    if (boundClient.role === "host") {
+      if (msg.type === "HOST_SYNC_SPOTIFY") {
+        const url = String(msg.url || "").trim();
+        boundRoom.spotifyUrl = url;
+        if (!url) {
+          send(ws, { type: "SPOTIFY_SYNCED", ok: false, error: "Kein Spotify-Link angegeben." });
+          broadcastRoom(boundRoom);
+          return;
+        }
+        try {
+          const songs = await fetchSpotifyPlaylistSongs(url);
+          const applied = applyImportedSongs(boundRoom, songs, true);
+          if (!applied.ok) {
+            send(ws, { type: "SPOTIFY_SYNCED", ok: false, error: applied.error });
+          } else {
+            send(ws, { type: "SPOTIFY_SYNCED", ok: true, count: boundRoom.songs.length });
+          }
+        } catch (err) {
+          send(ws, { type: "SPOTIFY_SYNCED", ok: false, error: err.message || "Playlist konnte nicht geladen werden." });
+        }
+        broadcastRoom(boundRoom);
+      }
+
+      if (msg.type === "HOST_ROLL_POOL") {
+        const requestedPool = Number(msg.poolSize) || boundRoom.poolSize || 70;
+        const poolSize = Math.max(25, Math.min(requestedPool, boundRoom.songs.length));
+        if (boundRoom.songs.length < 25) {
+          send(ws, { type: "ERROR", message: "Mindestens 25 Songs benötigt." });
+          return;
+        }
+        boundRoom.poolSize = poolSize;
+        const rolled = shuffleArray(boundRoom.songs).slice(0, poolSize);
+        boundRoom.poolSongIds = rolled.map(s => s.id);
+        boundRoom.songs.forEach(s => (s.played = false));
+        boundRoom.currentSongId = null;
+        boundRoom.lastEvent = { kind: "POOL", text: `Pool neu ausgewürfelt (${poolSize} Songs)`, ts: Date.now() };
+        broadcastRoom(boundRoom);
+      }
+
+      if (msg.type === "HOST_SET_ROUND") {
+        const n = Math.max(20, Math.min(100, Number(msg.participants) || 20));
+        const requestedPool = Number(msg.poolSize) || boundRoom.poolSize || defaultPoolSizeFor(n);
+        const poolSize = Math.max(25, Math.min(requestedPool, boundRoom.songs.length));
+        if (boundRoom.songs.length < 25) {
+          send(ws, { type: "ERROR", message: "Mindestens 25 Songs benötigt." });
+          return;
+        }
+        boundRoom.participants = n;
+        boundRoom.poolSize = poolSize;
+        boundRoom.duration = Math.max(15, Math.min(240, Number(msg.duration) || 60));
+        boundRoom.sheets = {};
+        boundRoom.players = {};
+        boundRoom.bingoOrder = [];
+        boundRoom.gameOver = false;
+        boundRoom.currentSongId = null;
+        boundRoom.songs.forEach(s => (s.played = false));
+
+        let pool = [];
+        if (boundRoom.poolSongIds && boundRoom.poolSongIds.length === poolSize) {
+          const idSet = new Set(boundRoom.poolSongIds);
+          pool = boundRoom.songs.filter(s => idSet.has(s.id));
+        }
+        if (pool.length !== poolSize) {
+          pool = shuffleArray(boundRoom.songs).slice(0, poolSize);
+          boundRoom.poolSongIds = pool.map(x => x.id);
+        }
+
+        for (let s = 1; s <= n; s++) {
+          boundRoom.sheets[s] = shuffleArray(pool).slice(0, 25).map(x => x.id);
+        }
+        boundRoom.locked = true;
+        boundRoom.lastEvent = { kind: "SET", text: `Runde gestartet (${n} Sheets, Pool ${poolSize})`, ts: Date.now() };
+        broadcastRoom(boundRoom);
+      }
+
+      if (msg.type === "HOST_END_ROUND") {
+        boundRoom.locked = false;
+        boundRoom.gameOver = true;
+        boundRoom.currentSongId = null;
+        boundRoom.lastEvent = {
+          kind: "END_ROUND",
+          text: "Der Host hat die Runde beendet.",
+          ts: Date.now()
+        };
+        broadcastRoom(boundRoom);
+      }
+
+      if (msg.type === "HOST_RESET_ROUND") {
+        boundRoom.locked = false;
+        boundRoom.gameOver = false;
+        boundRoom.bingoOrder = [];
+        boundRoom.currentSongId = null;
+        boundRoom.poolSongIds = [];
+        boundRoom.sheets = {};
+        boundRoom.players = {};
+        boundRoom.songs.forEach(s => (s.played = false));
+        boundRoom.lastEvent = { kind: "RESET", text: "Runde zurückgesetzt", ts: Date.now() };
+        broadcastRoom(boundRoom);
+      }
+
+      if (msg.type === "HOST_TOGGLE_SONG") {
+        const song = boundRoom.songs.find(s => s.id === Number(msg.songId));
+        if (!song) return;
+        song.played = !song.played;
+        if (song.played) boundRoom.currentSongId = song.id;
+        else if (boundRoom.currentSongId === song.id) boundRoom.currentSongId = null;
+
+        if (!boundRoom.gameOver) {
+          for (const player of Object.values(boundRoom.players)) {
+            const sheetIds = boundRoom.sheets[player.sheetNum] || [];
+            if (!player.bingo && checkBingo(player.marks, sheetIds, boundRoom.songs)) {
+              player.bingo = true;
+              boundRoom.bingoOrder.push({ name: player.name, sheetNum: player.sheetNum });
+              const count = boundRoom.bingoOrder.length;
+              player.bingoOrderNum = count;
+              const isFinal = count >= BINGO_GOAL;
+              if (isFinal) boundRoom.gameOver = true;
+              boundRoom.lastEvent = {
+                kind: isFinal ? "GAME_OVER" : "BINGO",
+                playerName: player.name,
+                sheetNum: player.sheetNum,
+                bingoCount: count,
+                isFinal,
+                ts: Date.now()
+              };
+            }
+          }
+        }
+        broadcastRoom(boundRoom);
+      }
+    }
+
+    if (boundClient.role === "player" && boundClient.playerId) {
+      if (msg.type === "PLAYER_TOGGLE_CELL") {
+        if (boundRoom.gameOver) return;
+        const player = boundRoom.players[boundClient.playerId];
+        const idx = Number(msg.index);
+        if (!player || idx < 0 || idx >= 25) return;
+        player.marks[idx] = !player.marks[idx];
+
+        const sheetIds = boundRoom.sheets[player.sheetNum] || [];
+        if (!player.bingo && checkBingo(player.marks, sheetIds, boundRoom.songs)) {
+          player.bingo = true;
+          boundRoom.bingoOrder.push({ name: player.name, sheetNum: player.sheetNum });
+          const count = boundRoom.bingoOrder.length;
+          player.bingoOrderNum = count;
+          const isFinal = count >= BINGO_GOAL;
+          if (isFinal) boundRoom.gameOver = true;
+          boundRoom.lastEvent = {
+            kind: isFinal ? "GAME_OVER" : "BINGO",
+            playerName: player.name,
+            sheetNum: player.sheetNum,
+            bingoCount: count,
+            isFinal,
+            ts: Date.now()
+          };
+        }
+        broadcastRoom(boundRoom);
+      }
+    }
+  });
+
+  ws.on("close", () => {
+    if (boundRoom && boundClient) {
+      boundRoom.clients.delete(boundClient);
+    }
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`Disco Bingo Live (created by Anton) läuft auf http://localhost:${PORT}`);
+});
