@@ -1214,7 +1214,12 @@
           <div id="spotifyPrivateAlert" class="alert-warn hidden">
             Playlist konnte nicht direkt ausgelesen werden (Spotify-Limit/CORS). Nutze <strong>Resident DJ anfragen</strong> oder versuche es erneut.
           </div>
-          <div id="spotifyLoader" class="loading-card hidden">
+          <div id="spotifyStatus" class="status-note">Erst bei 100 % (oder mit Resident DJ) wird „Weiter“ freigeschaltet.</div>
+          <div id="spotifyEmbedWrap"></div>
+          <div class="wizard-footer">
+            <button type="button" id="step1Back" onclick="chooseRole('lobby')">← Zurück</button>
+            <strong id="step1Pin" hidden></strong>
+            <div id="spotifyLoader" class="loading-card hidden">
             <div style="flex:1;">
               <div id="spotifyLoaderText" class="status-note">Lade Playlist…</div>
               <div class="progress-track">
@@ -1225,11 +1230,6 @@
             </div>
             <div id="spotifyPct" style="font-weight:700;font-size:13px;">0%</div>
           </div>
-          <div id="spotifyStatus" class="status-note">Erst bei 100 % (oder mit Resident DJ) wird „Weiter“ freigeschaltet.</div>
-          <div id="spotifyEmbedWrap"></div>
-          <div class="wizard-footer">
-            <button type="button" id="step1Back" onclick="chooseRole('lobby')">← Zurück</button>
-            <span class="credit">PIN: <strong id="step1Pin">------</strong></span>
             <div class="btn-row">
               <button type="button" id="spotifyNextBtn" class="primary" disabled onclick="goHostStepRunde()">Weiter → Runde einstellen</button>
             </div>
@@ -1261,7 +1261,7 @@
 
         <section id="hostStepPromo" class="section-box hidden">
           <div class="section-head">
-            <h2>Party-Promo - QR &amp; PIN</h2>
+            <h2>Party Promo</h2>
             <span id="promoScheduleHeader" class="section-tag"></span>
           </div>
           <div class="promo-wrap">
@@ -1503,8 +1503,9 @@ function connectWs() {
     const msg = JSON.parse(ev.data);
     if (msg.type === "COUNTDOWN") showCountdown(msg.seconds);
     if (msg.type === "COUNTDOWN_STOP") stopCountdown();
+    if (msg.type === "SPOTIFY_TOKEN") { if (msg.token) spTokenCb?.(msg.token); return; }
     if (msg.type === "SPOTIFY_AUTH") { if (spotifyPopup) spotifyPopup.location = msg.url; return; }
-    if (msg.type === "SPOTIFY_CONNECTED") { sendWs({ type: "HOST_SPOTIFY_PLAYLISTS" }); return; }
+    if (msg.type === "SPOTIFY_CONNECTED") { initSpotifyPlayer(); sendWs({ type: "HOST_SPOTIFY_PLAYLISTS" }); return; }
     if (msg.type === "SPOTIFY_PLAYLISTS") { showPlaylists(msg.lists); return; }
     if (msg.code === "ROOM_EXPIRED") {
       clearHostSession(); playerPin = null; localStorage.removeItem("db_player_pin");
@@ -1636,7 +1637,8 @@ function setSpotifyProgress(pct, text) {
   loader.classList.remove("hidden");
   document.getElementById("spotifyProgressBar").style.width = `${pct}%`;
   document.getElementById("spotifyPct").textContent = `${pct}%`;
-  document.getElementById("spotifyLoaderText").textContent = text;
+  document.getElementById("spotifyLoaderText").textContent =
+    pct >= 100 ? "Eeene roochen..." : pct >= 50 ? "Mische fertig machen..." : pct >= 20 ? "Eeene kleene ziehn..." : text;
 }
 
 function onSpotifyInputChange() {
@@ -1806,15 +1808,54 @@ function playTransitionFx(mode) {
 }
 
 let __songOneMinTimer = null;
+// ---- Spotify-Wiedergabe: 30 Sekunden aus der Songmitte ----
+let spPlayer = null, spDevice = null, spTokenCb = null, spPlaying = null, spTimers = [];
+function initSpotifyPlayer() {
+  if (spPlayer) return;
+  window.onSpotifyWebPlaybackSDKReady = () => {
+    spPlayer = new Spotify.Player({ name: "Disco Bingo", getOAuthToken: cb => { spTokenCb = cb; sendWs({ type: "HOST_SPOTIFY_TOKEN" }); } });
+    spPlayer.addListener("ready", e => { spDevice = e.device_id; });
+    spPlayer.addListener("not_ready", () => { spDevice = null; });
+    ["account_error", "authentication_error", "initialization_error", "playback_error"].forEach(n =>
+      spPlayer.addListener(n, e => { document.getElementById("audioHint").textContent = "Spotify: " + e.message; }));
+    spPlayer.connect();
+  };
+  const tag = document.createElement("script");
+  tag.src = "https://sdk.scdn.co/spotify-player.js";
+  document.body.appendChild(tag);
+}
+function stopSpotify() {
+  spTimers.forEach(clearTimeout); spTimers = [];
+  if (spPlaying !== null) spPlayer?.pause();
+  spPlaying = null;
+}
+async function playSpotify(song, hint) {
+  stopSpotify();
+  const dur = song.durationMs || 180000;
+  const start = Math.floor(Math.max(0, Math.min(dur * (0.3 + Math.random() * 0.3), dur - 30000)));
+  const token = await new Promise(res => { spTokenCb = res; sendWs({ type: "HOST_SPOTIFY_TOKEN" }); });
+  const r = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${spDevice}`, {
+    method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ uris: [song.spotifyUri], position_ms: start })
+  });
+  if (!r.ok) { hint.textContent = `Spotify-Fehler ${r.status}`; return; }
+  spPlaying = song.id;
+  hint.textContent = `Spotify (30 s): ${song.title} — ${song.artist}`;
+  spTimers = [
+    setTimeout(() => projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin }), 27000),
+    setTimeout(stopSpotify, 30000)
+  ];
+}
+
 function armOneMinuteStop(audio, hint) {
   if (__songOneMinTimer) clearTimeout(__songOneMinTimer);
   __songOneMinTimer = setTimeout(() => {
     if (audio && !audio.paused) {
       audio.pause();
       activeAudioSongId = null;
-      if (hint) hint.textContent = "1 Minute erreicht — Song pausiert.";
+      if (hint) hint.textContent = "30 Sekunden erreicht — Song pausiert.";
     }
-  }, 60000);
+  }, 30000);
 }
 
 async function hostPlayAndToggle(songId) {
@@ -1828,6 +1869,10 @@ async function hostPlayAndToggle(songId) {
   const audio = document.getElementById("hostAudioPlayer");
   const hint = document.getElementById("audioHint");
   const fxMode = document.getElementById("fxSelect")?.value || "backspin";
+  spPlayer?.activateElement?.();
+  if (spPlaying === songId) { stopSpotify(); hint.textContent = "Pausiert."; return; }
+  stopSpotify();
+  if (spDevice && song.spotifyUri) { audio.pause(); activeAudioSongId = null; return playSpotify(song, hint); }
   if (activeAudioSongId === songId && !audio.paused) {
     audio.pause();
     if (__songOneMinTimer) clearTimeout(__songOneMinTimer);
@@ -1851,7 +1896,7 @@ async function hostPlayAndToggle(songId) {
       activeAudioSongId = songId;
       await audio.play();
       armOneMinuteStop(audio, hint);
-      hint.textContent = `Preview (max. 1 Min): ${song.title} — ${song.artist}`;
+      hint.textContent = `Preview (30 s): ${song.title} — ${song.artist}`;
     } else hint.textContent = "Keine Preview gefunden.";
   } catch { hint.textContent = "Audio-Preview nicht verfügbar."; }
 }
@@ -2496,6 +2541,7 @@ function toggleAutoPlay() {
 }
 function stopAutoPlay() {
   autoOn = false;
+  stopSpotify();
   clearInterval(autoLoop); stopCountdown();
   projectorChannel?.postMessage({ type: "COUNTDOWN_STOP" });
   sendWs({ type: "HOST_COUNTDOWN_STOP" });
@@ -2507,7 +2553,7 @@ function autoWatch() {
   if (latestRoom?.gameOver) return stopAutoPlay();
   const audio = document.getElementById("hostAudioPlayer");
   const bingo = document.getElementById("overlay").classList.contains("show");
-  autoIdle = (audio.paused && !autoBusy && !bingo) ? autoIdle + 1 : 0;
+  autoIdle = (audio.paused && spPlaying === null && !autoBusy && !bingo) ? autoIdle + 1 : 0;
   if (autoIdle >= 2) autoNext();
 }
 async function autoNext() {
@@ -2521,10 +2567,10 @@ async function autoNext() {
   try {
     // erst pruefen, ob es eine Preview gibt, sonst Song ueberspringen
     const res = await fetch(`/api/audio-preview?title=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}`);
-    if ((await res.json()).previewUrl && autoOn) {
+    if (((spDevice && song.spotifyUri) || (await res.json()).previewUrl) && autoOn) {
       await hostPlayAndToggle(song.id);
       // Browser blockiert oder Datei defekt: stoppen, statt den ganzen Pool abzuhaken
-      if (autoOn && document.getElementById("hostAudioPlayer").paused) {
+      if (autoOn && spPlaying === null && document.getElementById("hostAudioPlayer").paused) {
         stopAutoPlay();
         document.getElementById("audioHint").textContent = "Wiedergabe fehlgeschlagen. Auto-Play wurde gestoppt.";
       }
@@ -2570,7 +2616,7 @@ const I18N = {
     btnShufflePool: "Plattenkoffer mischen",
     btnBackSpotify: "← Zurück",
     btnPromoteParty: "PARTY PROMOTEN",
-    promoTitle: "Party-Promo - QR & PIN",
+    promoTitle: "Party Promo",
     btnBack: "← Zurück",
     promoMusicHint: "Titelmusik läuft bis zum ersten Song",
     btnStartParty: "Party starten",
@@ -2648,7 +2694,7 @@ const I18N = {
     btnShufflePool: "Shuffle Record Crate",
     btnBackSpotify: "← Back",
     btnPromoteParty: "PROMOTE PARTY",
-    promoTitle: "Party Promo - QR & PIN",
+    promoTitle: "Party Promo",
     btnBack: "← Back",
     promoMusicHint: "Theme music plays until the first song",
     btnStartParty: "Start Party",
@@ -2935,6 +2981,7 @@ function goToStartScreen() {
   try {
     const ha = document.getElementById("hostAudioPlayer");
     if (ha) { ha.pause(); ha.currentTime = 0; }
+    stopSpotify();
   } catch {}
   try { bingoAudio.pause(); bingoAudio.currentTime = 0; } catch {}
   roundStarted = false;
@@ -3152,6 +3199,20 @@ function goToStartScreen() {
   html body #topNav > button#bgmBtn.beige.beige { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
   #bgmBtn::before { width: 52px !important; height: 52px !important; background-size: 125% !important; }
   #bgmBtn::after { content: none !important; }
+  #topNav > button:not(.haus):not(#bgmBtn), .lang-switch:not(.splash-lang-switch) { display: none !important; }
+  #hostStepStart .wizard-footer button[onclick*="'runde'"], #hostStepStart .wizard-footer button[onclick*="'promo'"] { display: none !important; }
+  #hostStepPromo .wizard-footer .credit, #promoScheduleHeader { display: none !important; }
+  html body #hostStepPromo #promoScheduleText { display: block; padding: 10px 18px; border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); background: var(--gold); color: var(--ink); font-size: 18px; font-weight: 700; }
+  #playerStartBtn, #playerView .section-head button, #playerView .section-head .section-tag { display: none !important; }
+  .crate-mixer-box { position: relative; isolation: isolate; }
+  .crate-mixer-box::before { content: ""; position: absolute; z-index: -1; left: 50%; transform: translateX(-50%); width: min(100%, 360px); top: 75px; height: 140px; background: url("/assets/discoboden.webp") center / contain no-repeat; opacity: .4; }
+  #hostStepSpotify .wizard-footer #spotifyLoader { flex: 1; max-width: 220px; margin: 0 auto; padding: 0; border: 0 !important; box-shadow: none !important; background: transparent !important; text-align: center; font-size: 11px; }
+  #spotifyLoader.hidden { display: none !important; }
+  #spotifyLoader .progress-kugel { width: 24px; height: 24px; }
+  @media (min-width: 900px) {
+    html body #hostStepPromo .promo-frame { height: min(46dvh, 460px) !important; }
+    html body #playerView .zettel { width: min(100%, 540px, 60dvh); }
+  }
 </style>
 <script>
   (() => {
