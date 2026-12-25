@@ -1,5 +1,6 @@
 
 
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -1159,7 +1160,7 @@
     <div class="poster-inner">
       <header class="masthead">
         <div>
-          <div class="brand-tilt">Disco Bingo</div>
+          <div class="brand-tilt" role="button" tabindex="0" title="Zur Startseite" style="cursor:pointer" onclick="backToSplash()" onkeydown="if(event.key==='Enter')backToSplash()">Disco Bingo</div>
           <div class="credit">created by Anton</div>
         </div>
         <div class="nav-group" id="topNav">
@@ -1178,7 +1179,6 @@
         <section id="lobbyView" class="section-box">
           <div class="section-head">
             <h2>Wer biste heute?</h2>
-            <span class="section-tag">Auswahl</span>
           </div>
           <div class="choice-stage">
             <p style="margin:0;font-weight:600;">Entscheide dich, ob du den Raum hostest oder als Spieler mit PIN einsteigst.</p>
@@ -1206,16 +1206,7 @@
           </div>
           <label for="spotifyUrlInput">Öffentliche Spotify-Playlist (Link)</label>
           <div class="row" style="gap:8px;align-items:center;"><input id="spotifyUrl" type="url" placeholder="https://open.spotify.com/playlist/..." oninput="onSpotifyInputChange()" style="flex:1;min-width:0;" /></div>
-          <div class="playlist-actions-row">
-            <button type="button" id="spotifyLoadBtn" class="playlist-action-btn" onclick="loadSpotifyPlaylist()">
-              <img src="/assets/koffer.webp" alt="Koffer" />
-              <span>Playlist laden</span>
-            </button>
-            <button type="button" id="residentDjBtn" class="playlist-action-btn" onclick="useResidentDjPlaylist()">
-              <img src="/assets/resident.webp" alt="Resident DJ" />
-              <span>Resident DJ anfragen</span>
-            </button>
-          </div>
+          <div class="choice-grid" style="align-self:center"><div class="choice-col"><img src="/assets/koffer.webp" alt="" /><button type="button" id="spotifyLoadBtn" class="choice-card" onclick="loadSpotifyPlaylist()"><span class="choice-label">Playlist laden</span></button></div><div class="choice-col"><img src="/assets/resident.webp" alt="" /><button type="button" id="residentDjBtn" class="choice-card" onclick="useResidentDjPlaylist()"><span class="choice-label">Resident DJ anfragen</span></button></div></div>
           <div id="spotifyPrivateAlert" class="alert-warn hidden">
             Playlist konnte nicht direkt ausgelesen werden (Spotify-Limit/CORS). Nutze <strong>Resident DJ anfragen</strong> oder versuche es erneut.
           </div>
@@ -1247,16 +1238,16 @@
           </div>
           <div class="row-3">
             <div><label>Sheets</label><input id="participantsInput" type="number" min="20" max="100" value="20" /></div>
-            <div><label>Pool-Größe</label><input id="poolSizeInput" type="number" min="25" max="100" value="70" /></div>
+            <div><label>Playlist-Größe</label><input id="poolSizeInput" type="number" min="25" max="100" value="70" /></div>
             <div><label>Dauer (Min)</label><input id="durationInput" type="number" min="15" max="240" value="60" /></div>
           </div>
           <div class="crate-mixer-box">
             <img src="/assets/suchen.webp" alt="Mann durchsucht einen Plattenkoffer" />
-            <button type="button" class="primary" onclick="hostRollPool()">Plattenkoffer mischen</button>
+            <button type="button" class="choice-card" onclick="hostRollPool()"><span class="choice-label">Plattenkoffer mischen</span></button>
           </div>
           <div id="rundeStatus" class="status-note" style="text-align:center;"></div>
           <div class="wizard-footer">
-            <button type="button" onclick="setHostPage('spotify')">← Spotify</button>
+            <button type="button" onclick="setHostPage('spotify')">← Zurück</button>
             <div class="btn-row">
               <button type="button" class="primary" onclick="hostSetRound()">PARTY PROMOTEN</button>
             </div>
@@ -1297,6 +1288,13 @@
           </div>
           <div class="start-grid">
             <div class="panel">
+              <div class="deck-wrap"><div class="deck" id="deck">
+                <img class="deck-base" src="/assets/plattenspieler.webp" alt="Plattenspieler" />
+                <img class="deck-vinyl" src="/assets/vinyl.webp" alt="" />
+                <span class="deck-pin"></span>
+                <img class="deck-arm" src="/assets/tonabnehmer.webp" alt="" />
+                <button type="button" class="deck-play" onclick="deckToggle()" aria-label="Start oder Stopp"><img src="/assets/play.webp" alt="" /></button>
+              </div></div>
               <div class="pin-strip">
                 <div class="qr-box" id="qrWrap"></div>
                 <div>
@@ -1312,7 +1310,7 @@
                 <div class="metric"><div class="k">Bingos</div><div class="v" id="statBingos">0/5</div></div>
               </div>
               <div id="currentSongBox" style="font-family:'Rambros','Space Grotesk',sans-serif;font-size:22px;color:var(--plum);">Noch kein Song gespielt</div>
-              <audio id="hostAudioPlayer" controls style="width:100%;height:34px;"></audio>
+              <audio id="hostAudioPlayer" style="display:none"></audio>
               <div class="btn-row" style="gap:6px;">
                 <label for="fxSelect" style="margin:0;align-self:center;">Übergang:</label>
                 <select id="fxSelect" style="padding:6px 8px;border:1.5px solid var(--plum-deep);background:#fff;font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:700;">
@@ -2450,10 +2448,10 @@ const I18N = {
     step2Title: "Schritt 2 · Runde & Pool",
     step2Tag: "Vorbereitung",
     lblSheets: "Sheets",
-    lblPoolSize: "Pool-Größe",
+    lblPoolSize: "Playlist-Größe",
     lblDuration: "Dauer (Min)",
     btnShufflePool: "Plattenkoffer mischen",
-    btnBackSpotify: "← Spotify",
+    btnBackSpotify: "← Zurück",
     btnPromoteParty: "PARTY PROMOTEN",
     promoTitle: "Party-Promo - QR & PIN",
     btnBack: "← Zurück",
@@ -2528,10 +2526,10 @@ const I18N = {
     step2Title: "Step 2 · Round & Pool",
     step2Tag: "Setup",
     lblSheets: "Sheets",
-    lblPoolSize: "Pool Size",
+    lblPoolSize: "Playlist Size",
     lblDuration: "Duration (min)",
     btnShufflePool: "Shuffle Record Crate",
-    btnBackSpotify: "← Spotify",
+    btnBackSpotify: "← Back",
     btnPromoteParty: "PROMOTE PARTY",
     promoTitle: "Party Promo - QR & PIN",
     btnBack: "← Back",
@@ -2641,7 +2639,7 @@ function applyTranslations() {
   if (rLabels[0]) rLabels[0].textContent = t("lblSheets");
   if (rLabels[1]) rLabels[1].textContent = t("lblPoolSize");
   if (rLabels[2]) rLabels[2].textContent = t("lblDuration");
-  setText("#hostStepRunde .crate-mixer-box button", t("btnShufflePool"));
+  setText("#hostStepRunde .crate-mixer-box button span", t("btnShufflePool"));
   const rFootBtns = document.querySelectorAll("#hostStepRunde .wizard-footer button");
   if (rFootBtns[0]) rFootBtns[0].textContent = t("btnBackSpotify");
   if (rFootBtns[1]) rFootBtns[1].textContent = t("btnPromoteParty");
@@ -2863,22 +2861,22 @@ function goToStartScreen() {
   #lobbyView .section-tag { grid-column: 3; justify-self: end; }
 
   /* Tanzboden (60 % transparent) und Schatten */
-  #lobbyView .choice-col { position: relative; isolation: isolate; }
-  #lobbyView .choice-col::before {
+  .choice-col { position: relative; isolation: isolate; }
+  .choice-col::before {
     content: ""; position: absolute; z-index: -1; left: -10%; width: 120%; top: 75px; height: 140px;
     background: url("/assets/discoboden.webp") center / contain no-repeat; opacity: 0.4;
   }
-  #lobbyView .choice-col img { filter: drop-shadow(0 6px 6px rgba(43, 26, 24, 0.3)); }
+  .choice-col img { filter: drop-shadow(0 6px 6px rgba(43, 26, 24, 0.3)); }
 
   /* Buttons, die wie Buttons aussehen */
-  html body #lobbyView .choice-card {
+  html body .choice-card {
     position: relative; margin-bottom: 6px;
     background: var(--plum) !important; color: #fff8ee !important;
     border: 2px solid var(--ink) !important; border-radius: 14px;
     box-shadow: 0 6px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s;
   }
-  html body #lobbyView .choice-card:hover { filter: brightness(1.15); }
-  html body #lobbyView .choice-card:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink); }
+  html body .choice-card:hover { filter: brightness(1.15); }
+  html body .choice-card:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink); }
 </style>
 <script>
   // Boxen-Bild passend zum Sound-Zustand
@@ -2891,6 +2889,63 @@ function goToStartScreen() {
     };
     new MutationObserver(update).observe(btn, { childList: true });
     update();
+  })();
+</script>
+<style>
+  #lobbyView .section-head h2 { font-size: clamp(30px, 6vw, 52px); text-shadow: 0 0 8px rgba(147,51,234,.55), 0 0 20px rgba(147,51,234,.4); }
+  #hostStepSpotify .choice-col img { height: 150px; }
+  /* Discokugel dreht sich horizontal */
+  .splash-kugel { animation: kugelDreh 4s linear infinite; transform-origin: center; }
+  .progress-kugel { animation: kugelDrehTip 1.6s linear infinite; }
+  @keyframes kugelDreh { from { transform: perspective(600px) rotateY(0); } to { transform: perspective(600px) rotateY(360deg); } }
+  @keyframes kugelDrehTip { from { transform: translateY(-50%) rotateY(0); } to { transform: translateY(-50%) rotateY(360deg); } }
+  /* Host-2 */
+  html body #hostStepRunde .crate-mixer-box { border: 0 !important; box-shadow: none !important; background: transparent !important; margin: auto !important; padding-top: 28px !important; flex-shrink: 0; }
+  html body #hostStepRunde .crate-mixer-box img { width: clamp(150px, 32vh, 280px) !important; height: clamp(150px, 32vh, 280px) !important; filter: drop-shadow(0 8px 14px rgba(43,26,24,.4)); }
+  #hostStepRunde .choice-card { width: auto; min-width: 240px; }
+  /* Host-4: Plattenspieler */
+  @media (min-width: 901px) { #hostStepStart .start-grid { grid-template-columns: minmax(330px, 420px) 1fr 220px; }
+    #hostStepStart .start-grid > .panel:first-child { overflow-y: auto; } }
+  .deck-wrap { flex-shrink: 0; overflow: hidden; width: 100%; max-width: 460px; margin: 0 auto; }
+  .deck { position: relative; width: 100%; aspect-ratio: 1; margin: -13% 0; }
+  .deck img { position: absolute; display: block; pointer-events: none; }
+  .deck .deck-base { inset: 0; width: 100%; height: 100%; }
+  .deck-vinyl { left: 13.7%; top: 19.4%; width: 61.1%; animation: platte 1.8s linear infinite paused; }
+  .deck.laeuft .deck-vinyl { animation-play-state: running; }
+  @keyframes platte { to { transform: rotate(360deg); } }
+  .deck-pin { position: absolute; left: 44.24%; top: 50.15%; width: 1.8%; aspect-ratio: 1; margin: -.9% 0 0 -.9%; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #555); }
+  .deck-arm { left: 36.4%; top: 15.1%; width: 60.3%; transform-origin: 69.7% 28.2%; transform: rotate(-29.5deg); transition: transform .9s ease; filter: drop-shadow(0 4px 4px rgba(0,0,0,.3)); }
+  .deck.laeuft .deck-arm { transform: rotate(-3deg); }
+  html body .deck-play { position: absolute; left: 10.4%; top: 66.6%; width: 17.3%; aspect-ratio: 1; padding: 0; border: 0 !important; background: transparent !important; border-radius: 50%; }
+  .deck .deck-play img { inset: 0; width: 100%; height: 100%; }
+  .deck-play:active { transform: scale(.94); }
+</style>
+<script>
+  function backToSplash() {
+    if (autoOn) stopAutoPlay();
+    goToStartScreen();
+  }
+  let deckBusy = false;
+  async function deckToggle() {
+    const audio = document.getElementById("hostAudioPlayer");
+    const hint = document.getElementById("audioHint");
+    if (!audio.paused) { if (autoOn) stopAutoPlay(); else audio.pause(); return; }
+    if (activeAudioSongId !== null && audio.src && !audio.ended) {
+      audio.play().then(() => armOneMinuteStop(audio, hint)).catch(() => {});
+      return;
+    }
+    if (deckBusy) return;
+    const pool = new Set(latestRoom?.poolSongIds || []);
+    const open = (latestRoom?.songs || []).filter(s => !s.played && (!pool.size || pool.has(s.id)));
+    if (!open.length) { hint.textContent = "Kein ungespielter Song vorhanden."; return; }
+    deckBusy = true;
+    try { await hostPlayAndToggle(open[Math.floor(Math.random() * open.length)].id); }
+    finally { deckBusy = false; }
+  }
+  (() => {
+    const audio = document.getElementById("hostAudioPlayer"), deck = document.getElementById("deck");
+    if (!audio || !deck) return;
+    ["play", "pause", "ended", "emptied"].forEach(e => audio.addEventListener(e, () => deck.classList.toggle("laeuft", !audio.paused && !audio.ended)));
   })();
 </script>
 </body>
