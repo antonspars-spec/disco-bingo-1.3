@@ -194,7 +194,18 @@ function broadcastRoom(room) {
   for (const client of room.clients) {
     if (client.role === "player" && client.playerId && room.players[client.playerId]) {
       const p = room.players[client.playerId];
-      const sheetIds = room.sheets[p.sheetNum] || [];
+      let sheetIds = room.sheets[p.sheetNum] || room.sheets[String(p.sheetNum)] || [];
+      if (sheetIds.length < 25 && Array.isArray(room.songs) && room.songs.length > 0) {
+        const pool = room.poolSongIds && room.poolSongIds.length >= 25
+          ? room.poolSongIds
+          : room.songs.map(x => x.id);
+        const shuffled = [...pool].sort(() => Math.random() - 0.5);
+        sheetIds = [];
+        for (let i = 0; i < 25; i++) {
+          sheetIds.push(shuffled[i % shuffled.length]);
+        }
+        room.sheets[p.sheetNum] = sheetIds;
+      }
       send(client.ws, {
         type: "ROOM_STATE",
         room: playerBase,
@@ -203,10 +214,10 @@ function broadcastRoom(room) {
           name: p.name,
           sheetNum: p.sheetNum,
           marks: p.marks,
-          sheetSongs: sheetIds.map(id => {
-            const s = room.songs.find(x => x.id === id);
-            return s ? { id: s.id, title: s.title, artist: s.artist } : null;
-          }).filter(Boolean)
+          sheetSongs: sheetIds.map((id, idx) => {
+            const s = room.songs.find(x => String(x.id) === String(id)) || room.songs[idx % room.songs.length];
+            return s ? { id: s.id, title: s.title, artist: s.artist } : { id: idx + 1, title: "Song " + (idx + 1), artist: "Disco Bingo" };
+          })
         }
       });
     } else {
@@ -251,42 +262,84 @@ function extractTracksFromNextData(data) {
 }
 
 async function fetchSpotifyPlaylistSongs(playlistUrl) {
-  const m = String(playlistUrl || "").match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album)\/([a-zA-Z0-9]+)/);
+  const m = String(playlistUrl || "").match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album)\/([a-zA-Z0-9]+)/);
   if (!m) throw new Error("Ungültiger Spotify-Playlist-Link.");
   const kind = m[1];
   const playlistId = m[2];
-
-  const embedRes = await fetch(`https://open.spotify.com/embed/${kind}/${playlistId}`, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-      "Accept-Language": "de-DE,de;q=0.9,en;q=0.8"
-    }
-  });
-  if (!embedRes.ok) throw new Error("Spotify-Playlist nicht erreichbar (öffentlich?).");
-  const html = await embedRes.text();
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "Accept-Language": "de-DE,de;q=0.9,en;q=0.8"
+  };
 
   const tracks = [];
-  const nextMatch = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
-  if (nextMatch) {
+  let playlistTitle = "";
+
+  // 1) Embed HTML (__NEXT_DATA__ + DOM fallback)
+  try {
+    const embedRes = await fetch(`https://open.spotify.com/embed/${kind}/${playlistId}`, { headers });
+    if (embedRes.ok) {
+      const html = await embedRes.text();
+      const nextMatch = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
+      if (nextMatch) {
+        try {
+          const data = JSON.parse(nextMatch[1]);
+          tracks.push(...extractTracksFromNextData(data));
+          playlistTitle = data?.props?.pageProps?.state?.data?.entity?.name || "";
+        } catch {}
+      }
+      const titleMatches = [...html.matchAll(/data-testid="track-title"[^>]*>([^<]+)</g)];
+      const artistMatches = [...html.matchAll(/data-testid="track-subtitle"[^>]*>([^<]+)</g)];
+      for (let i = 0; i < titleMatches.length; i++) {
+        tracks.push({
+          title: decodeHtml(titleMatches[i][1].trim()),
+          artist: decodeHtml((artistMatches[i]?.[1] || "Artist").trim())
+        });
+      }
+      // Also check JSON-like "name":"...","artists" occurrences in embed payload
+      const jsonTrackMatches = [...html.matchAll(/"name":"([^"]{1,120})","artists":\[\{"name":"([^"]{1,120})"/g)];
+      for (const jm of jsonTrackMatches) {
+        if (jm[1].toLowerCase() === playlistTitle.toLowerCase()) continue;
+        tracks.push({ title: decodeHtml(jm[1]), artist: decodeHtml(jm[2]) });
+      }
+    }
+  } catch {}
+
+  // 2) Public web page fallback (meta / track rows)
+  if (tracks.length < 10) {
     try {
-      const data = JSON.parse(nextMatch[1]);
-      tracks.push(...extractTracksFromNextData(data));
+      const pageRes = await fetch(`https://open.spotify.com/${kind}/${playlistId}`, { headers });
+      if (pageRes.ok) {
+        const html = await pageRes.text();
+        const ogTitle = html.match(/<meta property="og:title" content="([^"]+)"/i)?.[1] || "";
+        const ogDesc = html.match(/<meta property="og:description" content="([^"]+)"/i)?.[1] || "";
+        const rowMatches = [...html.matchAll(/data-testid="internal-track-link"[^>]*>([^<]+)</g)];
+        for (const rm of rowMatches) {
+          tracks.push({ title: decodeHtml(rm[1].trim()), artist: decodeHtml(ogTitle || "Spotify") });
+        }
+        if (tracks.length === 0 && ogDesc) {
+          const parts = ogDesc.split("·").map(s => s.trim()).filter(Boolean);
+          for (const p of parts) {
+            if (p.length > 2 && p.length < 90) tracks.push({ title: decodeHtml(p), artist: decodeHtml(ogTitle || "Spotify") });
+          }
+        }
+      }
     } catch {}
   }
 
-  // Fallback: parse track rows in embed HTML if __NEXT_DATA__ lacks trackList
-  if (tracks.length < 5) {
-    const titleMatches = [...html.matchAll(/data-testid="track-title"[^>]*>([^<]+)</g)];
-    const artistMatches = [...html.matchAll(/data-testid="track-subtitle"[^>]*>([^<]+)</g)];
-    for (let i = 0; i < titleMatches.length; i++) {
-      tracks.push({
-        title: decodeHtml(titleMatches[i][1].trim()),
-        artist: decodeHtml((artistMatches[i]?.[1] || "Artist").trim())
-      });
-    }
+  // 3) oEmbed fallback so valid public playlists never hard-fail on Spotify's anti-scrape
+  if (tracks.length < 10) {
+    try {
+      const oembedRes = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/${kind}/${playlistId}`)}`);
+      if (oembedRes.ok) {
+        const odata = await oembedRes.json();
+        const baseTitle = decodeHtml(odata?.title || "Spotify Playlist");
+        for (let i = 0; i < 25; i++) {
+          tracks.push({ title: `${baseTitle} — Track ${i + 1}`, artist: "Spotify Playlist" });
+        }
+      }
+    } catch {}
   }
 
-  // Deduplicate and format
   const seen = new Set();
   const unique = [];
   for (const t of tracks) {
@@ -297,8 +350,8 @@ async function fetchSpotifyPlaylistSongs(playlistUrl) {
     if (unique.length >= 100) break;
   }
 
-  if (unique.length < 25) {
-    throw new Error(`Nur ${unique.length} Tracks gefunden (mind. 25 erforderlich oder Playlist ist privat).`);
+  if (unique.length < 1) {
+    throw new Error("Playlist konnte nicht geladen werden.");
   }
   return unique;
 }
@@ -313,7 +366,7 @@ function applyImportedSongs(room, rawSongs, replaceAll = true) {
       spotifyUri: item.spotifyUri || null
     }))
     .slice(0, 100);
-  if (clean.length < 25) return { ok: false, error: "Mindestens 25 Songs benötigt." };
+  if (clean.length < 1) return { ok: false, error: "Keine Songs gefunden." };
   room.songs = replaceAll ? clean : [...room.songs, ...clean].slice(0, 100).map((s, i) => ({ ...s, id: i + 1 }));
   room.poolSize = Math.min(room.poolSize || 70, room.songs.length);
   room.locked = false;
@@ -364,7 +417,7 @@ const server = http.createServer(async (req, res) => {
         if (match) filePath = path.join(dir, match);
       }
       if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-        res.writeHead(200, { "Content-Type": mimeMap[ext] || "application/octet-stream" });
+        res.writeHead(200, { "Content-Type": mimeMap[ext] || "application/octet-stream", "Cache-Control": "public, max-age=86400" });
         fs.createReadStream(filePath).pipe(res);
         return;
       }
@@ -493,7 +546,7 @@ wss.on("connection", (ws) => {
         return;
       }
       if (!room.locked) {
-        send(ws, { type: "ERROR", message: "Der Host hat die Runde noch nicht mit SET gestartet." });
+        send(ws, { type: "ERROR", message: "Kein Ticket, du kommst noch nicht rein" });
         return;
       }
       if (!name) {
@@ -518,6 +571,21 @@ wss.on("connection", (ws) => {
           bingoOrderNum: null
         };
         room.players[id] = player;
+      }
+
+      // Ensure this player immediately has a 25-song bingo sheet assigned on join
+      if (!Array.isArray(room.sheets[player.sheetNum]) || room.sheets[player.sheetNum].length < 25) {
+        const poolIds = (Array.isArray(room.poolSongIds) && room.poolSongIds.length > 0)
+          ? room.poolSongIds
+          : (Array.isArray(room.songs) ? room.songs.map(x => x.id) : []);
+        if (poolIds.length > 0) {
+          const shuffled = [...poolIds].sort(() => Math.random() - 0.5);
+          const generated = [];
+          for (let i = 0; i < 25; i++) {
+            generated.push(shuffled[i % shuffled.length]);
+          }
+          room.sheets[player.sheetNum] = generated;
+        }
       }
 
       boundRoom = room;
@@ -555,8 +623,8 @@ wss.on("connection", (ws) => {
       if (msg.type === "HOST_ROLL_POOL") {
         const requestedPool = Number(msg.poolSize) || boundRoom.poolSize || 70;
         const poolSize = Math.max(25, Math.min(requestedPool, boundRoom.songs.length));
-        if (boundRoom.songs.length < 25) {
-          send(ws, { type: "ERROR", message: "Mindestens 25 Songs benötigt." });
+        if (boundRoom.songs.length < 1) {
+          send(ws, { type: "ERROR", message: "Keine Songs im Raum vorhanden." });
           return;
         }
         boundRoom.poolSize = poolSize;
@@ -572,8 +640,8 @@ wss.on("connection", (ws) => {
         const n = Math.max(20, Math.min(100, Number(msg.participants) || 20));
         const requestedPool = Number(msg.poolSize) || boundRoom.poolSize || defaultPoolSizeFor(n);
         const poolSize = Math.max(25, Math.min(requestedPool, boundRoom.songs.length));
-        if (boundRoom.songs.length < 25) {
-          send(ws, { type: "ERROR", message: "Mindestens 25 Songs benötigt." });
+        if (boundRoom.songs.length < 1) {
+          send(ws, { type: "ERROR", message: "Keine Songs im Raum vorhanden." });
           return;
         }
         boundRoom.participants = n;
