@@ -1791,11 +1791,13 @@ async function hostPlayAndToggle(songId) {
 
 let pendingPlayerJoin = null;
 function playerJoin() {
+  role = "player";
+  updateVisibility();
   const pin = document.getElementById("joinPinInput").value.trim();
   const name = document.getElementById("joinNameInput").value.trim();
   const statusEl = document.getElementById("playerStatus");
   if (!pin || !name) {
-    if (statusEl) statusEl.textContent = "Bitte Game-PIN und Name eingeben.";
+    if (statusEl) statusEl.textContent = t("statusNeedPinName");
     return;
   }
   playerPin = pin;
@@ -1804,10 +1806,10 @@ function playerJoin() {
   localStorage.setItem("db_player_name", name);
   if (sendWs({ type: "PLAYER_JOIN", pin, name })) {
     pendingPlayerJoin = null;
-    if (statusEl) statusEl.textContent = "Verbinde mit Raum " + pin + "…";
+    if (statusEl) statusEl.textContent = t("statusConnectingRoom") + " " + pin + "…";
   } else {
     pendingPlayerJoin = { pin, name };
-    if (statusEl) statusEl.textContent = "Verbinde mit Server…";
+    if (statusEl) statusEl.textContent = t("statusConnectingServer");
     connectWs();
   }
 }
@@ -2203,3 +2205,4 @@ window.addEventListener("DOMContentLoaded", () => applyTranslations());
 
 </body>
 </html>
+
