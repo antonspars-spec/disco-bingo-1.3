@@ -1,1 +1,1047 @@
 
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>Disco Bingo — created by Anton</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  @font-face {
+    font-family: 'Rambros';
+    src: local('Rambros'), local('Rambros Regular');
+    font-weight: 400 900;
+    font-style: normal;
+  }
+  :root {
+    --bg: #12081e;
+    --bg-2: #1e0d33;
+    --card: #f6efe9;
+    --ink: #1a1026;
+    --plum: #3b0d59;
+    --plum-deep: #240538;
+    --neon: #e879f9;
+    --gold: #f5d0fe;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 18% 12%, rgba(217,70,239,0.28), transparent 42%),
+      radial-gradient(circle at 82% 20%, rgba(124,58,237,0.34), transparent 48%),
+      linear-gradient(160deg, var(--bg), var(--bg-2));
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #splashScreen {
+    position: fixed; inset: 0; z-index: 2000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    background: radial-gradient(circle at 50% 35%, rgba(168,85,247,0.32), transparent 55%),
+                radial-gradient(circle at 50% 50%, #240538, #0b0414 85%);
+    padding: 20px; text-align: center;
+  }
+  .splash-kugel {
+    width: 190px;
+    height: 190px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 28px rgba(232,121,249,0.6));
+    animation: swingBall 4.5s ease-in-out infinite;
+    transform-origin: top center;
+  }
+  @keyframes swingBall {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4deg); }
+  }
+  .loader-ring {
+    width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+    border: 4px solid #e9d5ff;
+    border-top-color: var(--plum);
+    animation: spinBall 0.9s linear infinite;
+  }
+  @keyframes spinBall { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+  .splash-title {
+    font-family: 'Rambros', 'Space Grotesk', sans-serif;
+    font-size: clamp(40px, 8vw, 76px); color: var(--plum); background: var(--card);
+    padding: 6px 24px; border: 3px solid var(--plum-deep); transform: rotate(-4deg); box-shadow: 8px 8px 0 var(--neon); line-height: 1;
+  }
+  .play-btn {
+    font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: 26px; letter-spacing: 0.08em;
+    padding: 12px 42px; border: 3px solid var(--gold); background: linear-gradient(135deg, #581c87, #240538);
+    color: #fff; cursor: pointer; transform: rotate(2deg); box-shadow: 0 0 28px rgba(232,121,249,0.55);
+  }
+
+  .shell { flex: 1; min-height: 0; width: 100%; max-width: 1180px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; }
+  .poster-frame { flex: 1; min-height: 0; border: 3px solid var(--plum-deep); background: var(--card); padding: 6px; box-shadow: 0 18px 48px rgba(0,0,0,0.45); display: flex; flex-direction: column; }
+  .poster-inner { flex: 1; min-height: 0; border: 1.5px solid var(--plum-deep); padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+
+  header.masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 2px solid var(--plum-deep); padding-bottom: 10px; flex-shrink: 0; }
+  .brand-tilt { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: clamp(26px, 4.2vw, 44px); color: var(--plum); transform: rotate(-3deg); display: inline-block; line-height: 1; }
+  .credit { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--plum-deep); font-weight: 700; }
+  .nav-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+  button {
+    font-family: 'Space Grotesk', sans-serif; border: 2px solid var(--plum-deep); background: var(--card);
+    color: var(--plum-deep); padding: 8px 13px; font-weight: 700; font-size: 12px;
+    letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: var(--plum); color: #fff; }
+  button.active-track { background: #701a75; color: #fff; border-color: #f5d0fe; }
+
+  .choice-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    text-align: center;
+  }
+  .choice-grid {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 32px;
+    width: 100%;
+    max-width: 680px;
+  }
+  @media (max-width: 560px) {
+    .choice-grid {
+      gap: 14px;
+    }
+  }
+  .choice-col {
+    flex: 1 1 0;
+    max-width: 260px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .choice-col img {
+    width: min(100%, 190px);
+    height: 190px;
+    object-fit: contain;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+  }
+  .choice-card {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 16px;
+    border: 2.5px solid #111;
+    background: #fff;
+    color: #111;
+    box-shadow: 6px 6px 0 #111;
+    text-transform: none;
+    letter-spacing: 0.02em;
+  }
+  .choice-label {
+    font-family: 'Rambros', 'Space Grotesk', sans-serif;
+    font-size: clamp(18px, 3vw, 24px);
+    line-height: 1.05;
+  }
+
+  .crate-mixer-box {
+    margin: 4px auto 0;
+    width: 100%;
+    max-width: 420px;
+    border: 2.5px solid #111;
+    background: #fff;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    box-shadow: 6px 6px 0 #111;
+    flex-shrink: 0;
+  }
+  .crate-mixer-box img {
+    width: clamp(110px, 20vh, 165px);
+    height: clamp(110px, 20vh, 165px);
+    object-fit: contain;
+  }
+
+  .alert-warn {
+    border: 2px solid #991b1b;
+    background: #fef2f2;
+    color: #7f1d1d;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .page-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .section-box { flex: 1; min-height: 0; border: 1.5px solid var(--plum-deep); background: #fbf7f4; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1.5px solid var(--plum-deep); padding-bottom: 6px; flex-shrink: 0; }
+  .section-head h2 { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: 24px; color: var(--plum); margin: 0; transform: rotate(-1.5deg); }
+  .section-tag { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; }
+
+  .wizard-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1.5px solid var(--plum-deep); padding-top: 10px; margin-top: auto; flex-shrink: 0; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--plum-deep); font-weight: 700; margin-bottom: 4px; }
+  input { width: 100%; padding: 9px 10px; border: 1.5px solid var(--plum-deep); background: #fff; color: var(--ink); font-family: 'Space Grotesk', sans-serif; font-size: 14px; }
+
+  .loading-card {
+    border: 2px solid var(--plum-deep); background: #fff; padding: 18px 16px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .progress-track {
+    position: relative;
+    flex: 1;
+    height: 16px;
+    border: 1.5px solid var(--plum-deep);
+    background: #f3e8ff;
+    overflow: visible;
+    margin-right: 14px;
+  }
+  .progress-fill {
+    position: relative;
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--plum), var(--neon));
+    transition: width 0.2s ease;
+  }
+  .progress-kugel {
+    position: absolute;
+    right: -18px;
+    top: 50%;
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    transform: translateY(-50%);
+    pointer-events: none;
+    animation: spinKugelTip 1.6s linear infinite;
+  }
+  @keyframes spinKugelTip {
+    0% { transform: translateY(-50%) rotate(0deg); }
+    100% { transform: translateY(-50%) rotate(360deg); }
+  }
+
+  .marquee-poster {
+    margin: auto;
+    width: min(100%, 480px);
+    background: #14091f;
+    color: #fff;
+    padding: 18px 22px 22px;
+    border: 3px solid #111;
+    outline: 3px dashed #fde68a;
+    outline-offset: -9px;
+    box-shadow: 0 0 0 3px #111, 0 0 34px rgba(232,121,249,0.45);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+  }
+  .marquee-title {
+    font-family: 'Rambros', 'Space Grotesk', sans-serif;
+    font-size: 32px;
+    line-height: 1.05;
+    color: #fef08a;
+    text-shadow: 0 0 14px rgba(254,240,138,0.65);
+  }
+  .marquee-meta {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #f5d0fe;
+    font-weight: 700;
+  }
+  .promo-qr {
+    width: 200px;
+    height: 200px;
+    border: 3px solid #111;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+  }
+  .promo-pin {
+    font-family: 'Rambros', 'Space Grotesk', sans-serif;
+    font-size: 46px;
+    color: #fff;
+    line-height: 1;
+    letter-spacing: 0.12em;
+    background: #240538;
+    border: 2px solid #fde68a;
+    padding: 6px 18px;
+  }
+
+  .start-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px 1fr 270px; gap: 14px; overflow: hidden; }
+  @media (max-width: 980px) {
+    body { overflow: auto; min-height: 100dvh; height: auto; }
+    .shell, .poster-frame, .poster-inner, .page-stage, .section-box, .start-grid {
+      overflow: visible; height: auto; min-height: auto;
+    }
+    .shell { padding: 6px; }
+    .poster-frame { padding: 4px; }
+    .poster-inner { padding: 8px; gap: 8px; }
+    .section-box { padding: 10px; gap: 8px; }
+    .start-grid { grid-template-columns: 1fr; }
+  }
+  .panel { border: 1.5px solid var(--plum-deep); background: var(--card); padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+
+  .pin-strip { display: flex; gap: 12px; align-items: center; border: 1.5px solid var(--plum-deep); background: #fff; padding: 10px; }
+  .qr-box { width: 88px; height: 88px; border: 1px solid var(--plum-deep); display: flex; align-items: center; justify-content: center; background: #fff; flex-shrink: 0; }
+  .pin-code { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: 34px; color: var(--plum); line-height: 1; letter-spacing: 0.08em; }
+
+  .metrics { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1.5px solid var(--plum-deep); border-left: 1.5px solid var(--plum-deep); }
+  .metric { border-right: 1.5px solid var(--plum-deep); border-bottom: 1.5px solid var(--plum-deep); padding: 7px 9px; background: #fff; }
+  .metric .k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; }
+  .metric .v { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: 24px; color: var(--plum); line-height: 1; }
+
+  .song-list { flex: 1; min-height: 0; overflow-y: auto; border: 1.5px solid var(--plum-deep); background: #fff; }
+  .song-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid rgba(36,5,56,0.16); }
+  .song-row.played { background: #f3e8ff; }
+  .song-row button { padding: 5px 9px; font-size: 11px; white-space: nowrap; }
+
+  .players-list { flex: 1; min-height: 0; overflow-y: auto; }
+  .player-row { padding: 7px 0; border-bottom: 1px solid rgba(36,5,56,0.16); display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .bingo-pill { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: 14px; background: var(--plum); color: #fff; padding: 2px 8px; }
+
+  iframe.spotify-embed { width: 100%; height: 152px; border: 1.5px solid var(--plum-deep); background: #12081e; }
+  .status-note { font-size: 12px; font-weight: 700; color: var(--plum-deep); min-height: 18px; }
+
+  .join-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+  @media (max-width: 600px) { .join-row { grid-template-columns: 1fr; } }
+  .bingo-board-wrap { width: 100%; display: flex; align-items: center; justify-content: center; overflow: visible; padding: 2px 0 8px; }
+  .bingo-grid { width: 100%; max-width: 540px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(64px, auto); gap: 4px; }
+  @media (min-width: 700px) {
+    .bingo-grid { width: min(100%, 62dvh, 560px); aspect-ratio: 1 / 1; grid-template-rows: repeat(5, minmax(0, 1fr)); grid-auto-rows: unset; gap: 6px; }
+  }
+  .cell { min-width: 0; min-height: 64px; aspect-ratio: 1 / 1; border: 1.5px solid var(--plum-deep); background: #fff; padding: 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; overflow: hidden; user-select: none; }
+  .cell strong { font-size: clamp(9px, 1.45vw, 13px); line-height: 1.12; font-weight: 700; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cell span { font-size: clamp(8px, 1.1vw, 10.5px); line-height: 1.1; color: #4c3b5c; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .cell.marked { background: var(--plum); color: #fff; }
+  .cell.marked strong { color: #fff; }
+  .cell.marked span { color: #f5d0fe; }
+
+  .banner { padding: 8px 12px; border: 1.5px solid var(--plum-deep); background: #f3e8ff; font-size: 13px; font-weight: 700; display: none; }
+  .banner.show { display: block; }
+
+  .overlay { position: fixed; inset: 0; z-index: 999; display: flex; align-items: center; justify-content: center; background: rgba(18,8,30,0.78); opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .popup { border: 3px solid var(--plum-deep); background: var(--card); padding: 28px 36px; text-align: center; transform: rotate(-2deg); box-shadow: 8px 8px 0 var(--neon); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .popup h2 { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: 56px; color: var(--plum); margin: 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="splashScreen" onclick="if (lobbyMusicEnabled && !songPlayedOnce && titleMusicAudio.paused) startTitleMusic();">
+  <img src="/assets/kugl.png" alt="Discokugel" class="splash-kugel" />
+  <div class="splash-title">Disco Bingo</div>
+  <button type="button" class="play-btn" onclick="event.stopPropagation(); enterFromSplash();">PLAY</button>
+  <div id="splashAudioNote" style="color:#f5d0fe;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Tippen für Titelmusik (falls Browser blockiert)</div>
+</div>
+
+<div class="shell">
+  <div class="poster-frame">
+    <div class="poster-inner">
+      <header class="masthead">
+        <div>
+          <div class="brand-tilt">Disco Bingo</div>
+          <div class="credit">created by Anton</div>
+        </div>
+        <div class="nav-group" id="topNav">
+          <button type="button" onclick="chooseRole('lobby')">Lobby</button>
+          <button type="button" class="primary" id="navHostBtn" onclick="startHost()">Host</button>
+          <button type="button" onclick="chooseRole('player')">Spieler</button>
+          <button type="button" id="bgmBtn" onclick="toggleLobbyMusic()">Titelmusik: An</button>
+        </div>
+      </header>
+
+      <div class="page-stage">
+        <section id="lobbyView" class="section-box">
+          <div class="section-head">
+            <h2>Wer biste heute?</h2>
+            <span class="section-tag">Auswahl</span>
+          </div>
+          <div class="choice-stage">
+            <p style="margin:0;font-weight:600;">Entscheide dich, ob du den Raum hostest oder als Spieler mit PIN einsteigst.</p>
+            <div class="choice-grid">
+              <div class="choice-col">
+                <img src="/assets/dj.png" alt="DJ mit Schallplatte" />
+                <button type="button" class="choice-card" onclick="chooseDjMode()">
+                  <span class="choice-label">Icke bin der DJ</span>
+                </button>
+              </div>
+              <div class="choice-col">
+                <img src="/assets/schwoofen.png" alt="Discotänzer beim Schwoofen" />
+                <button type="button" class="choice-card" onclick="chooseSchwoofMode()">
+                  <span class="choice-label">Ick schwoofe nur</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="hostStepSpotify" class="section-box hidden">
+          <div class="section-head">
+            <h2>Schritt 1 · Spotify-Playlist</h2>
+            <span class="section-tag">Automatischer Import</span>
+          </div>
+          <label for="spotifyUrlInput">Öffentliche Spotify-Playlist (Link)</label>
+          <div class="btn-row">
+            <input id="spotifyUrlInput" type="url" placeholder="https://open.spotify.com/playlist/..." oninput="onSpotifyInputChange()" />
+            <button type="button" id="spotifyLoadBtn" onclick="loadSpotifyPlaylist()">Playlist laden</button>
+            <button type="button" id="residentDjBtn" onclick="useResidentDjPlaylist()">Resident DJ anfragen</button>
+          </div>
+          <div id="spotifyPrivateAlert" class="alert-warn hidden">
+            Diese Playlist ist nicht öffentlich oder konnte nicht geladen werden. Stelle die Playlist auf Spotify auf <strong>„Öffentlich“</strong> oder nutze <strong>Resident DJ anfragen</strong>.
+          </div>
+          <div id="spotifyLoader" class="loading-card hidden">
+            <div style="flex:1;">
+              <div id="spotifyLoaderText" class="status-note">Lade Playlist…</div>
+              <div class="progress-track">
+                <div id="spotifyProgressBar" class="progress-fill">
+                  <img src="/assets/kugl.png" alt="Drehende Discokugel" class="progress-kugel" />
+                </div>
+              </div>
+            </div>
+            <div id="spotifyPct" style="font-weight:700;font-size:13px;">0%</div>
+          </div>
+          <div id="spotifyStatus" class="status-note">Erst bei 100 % (oder mit Resident DJ) wird „Weiter“ freigeschaltet.</div>
+          <div id="spotifyEmbedWrap"></div>
+          <div class="wizard-footer">
+            <span class="credit">PIN: <strong id="step1Pin">------</strong></span>
+            <div class="btn-row">
+              <button type="button" id="spotifyNextBtn" class="primary" disabled onclick="goHostStepRunde()">Weiter → Runde einstellen</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="hostStepRunde" class="section-box hidden">
+          <div class="section-head">
+            <h2>Schritt 2 · Runde &amp; Pool</h2>
+            <span class="section-tag">Vorbereitung</span>
+          </div>
+          <div class="row-3">
+            <div><label>Sheets</label><input id="participantsInput" type="number" min="20" max="100" value="20" /></div>
+            <div><label>Pool-Größe</label><input id="poolSizeInput" type="number" min="25" max="100" value="70" /></div>
+            <div><label>Dauer (Min)</label><input id="durationInput" type="number" min="15" max="240" value="60" /></div>
+          </div>
+          <div class="crate-mixer-box">
+            <img src="/assets/suchen.png" alt="Mann durchsucht einen Plattenkoffer" />
+            <button type="button" class="primary" onclick="hostRollPool()">Plattenkoffer mischen</button>
+          </div>
+          <div id="rundeStatus" class="status-note" style="text-align:center;"></div>
+          <div class="wizard-footer">
+            <button type="button" onclick="setHostPage('spotify')">← Spotify</button>
+            <div class="btn-row">
+              <button type="button" class="primary" onclick="hostSetRound()">PARTY PROMOTEN</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="hostStepPromo" class="section-box hidden">
+          <div class="section-head">
+            <h2>Party-Promo - QR &amp; PIN</h2>
+            <span id="promoScheduleHeader" class="section-tag"></span>
+          </div>
+          <div class="marquee-poster">
+            <div class="marquee-title">Party-Promo - QR &amp; PIN</div>
+            <div id="promoScheduleText" class="marquee-meta"></div>
+            <div class="promo-pin" id="promoPin">------</div>
+            <div class="promo-qr" id="promoQrWrap"></div>
+            <div id="promoJoinUrl" style="font-size:12px;word-break:break-all;max-width:340px;color:#f5d0fe;"></div>
+            <button type="button" class="primary" style="padding:12px 28px;font-size:15px;border-color:#fde68a;" onclick="enterPartyPlayerPage()">Party starten</button>
+          </div>
+          <div class="wizard-footer">
+            <button type="button" onclick="setHostPage('runde')">← Runde</button>
+            <span class="credit">Titelmusik läuft bis zum ersten Song</span>
+          </div>
+        </section>
+
+        <section id="hostStepStart" class="section-box hidden">
+          <div class="section-head">
+            <h2>Start</h2>
+            <span class="section-tag">Live-Runde</span>
+          </div>
+          <div class="start-grid">
+            <div class="panel">
+              <div class="pin-strip">
+                <div class="qr-box" id="qrWrap"></div>
+                <div>
+                  <div class="credit">Game-PIN</div>
+                  <div class="pin-code" id="hostPin">------</div>
+                  <div id="joinUrlText" style="font-size:10px;word-break:break-all;"></div>
+                </div>
+              </div>
+              <div class="metrics">
+                <div class="metric"><div class="k">Spieler</div><div class="v" id="statPlayers">0</div></div>
+                <div class="metric"><div class="k">Pool</div><div class="v" id="statPool">70</div></div>
+                <div class="metric"><div class="k">Gespielt</div><div class="v" id="statPlayed">0</div></div>
+                <div class="metric"><div class="k">Bingos</div><div class="v" id="statBingos">0/5</div></div>
+              </div>
+              <div id="currentSongBox" style="font-family:'Rambros','Space Grotesk',sans-serif;font-size:22px;color:var(--plum);">Noch kein Song gespielt</div>
+              <audio id="hostAudioPlayer" controls style="width:100%;height:34px;"></audio>
+              <div class="btn-row" style="gap:6px;">
+                <label for="fxSelect" style="margin:0;align-self:center;">Übergang:</label>
+                <select id="fxSelect" style="padding:6px 8px;border:1.5px solid var(--plum-deep);background:#fff;font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:700;">
+                  <option value="backspin">Backspin (Vinyl)</option>
+                  <option value="brake">Tape Stop</option>
+                  <option value="none">Kein Effekt</option>
+                </select>
+              </div>
+              <div id="audioHint" class="status-note"></div>
+              <div id="hostBanner" class="banner"></div>
+            </div>
+
+            <div class="panel">
+              <input id="songSearchInput" type="text" placeholder="Song oder Interpret suchen..." oninput="renderHostSongs()" style="margin:0;" />
+              <div class="song-list" id="hostSongs"></div>
+            </div>
+
+            <div class="panel">
+              <div class="credit">Spieler &amp; Bingos</div>
+              <div class="players-list" id="hostPlayers"></div>
+            </div>
+          </div>
+          <div class="wizard-footer">
+            <div class="btn-row">
+              <button type="button" onclick="setHostPage('spotify')">Spotify</button>
+              <button type="button" onclick="setHostPage('runde')">Runde</button>
+              <button type="button" onclick="setHostPage('promo')">Party-Promo - QR &amp; PIN</button>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="primary" onclick="hostEndRound()">Runde beenden</button>
+              <button type="button" onclick="hostResetRound()">Reset</button>
+              <button type="button" onclick="startHost(true)">Neuer Raum</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="playerView" class="section-box hidden">
+          <div class="section-head">
+            <h2>Spieler-Karte</h2>
+            <span class="section-tag">Selbst markieren</span>
+          </div>
+          <div class="join-row">
+            <div><label>Game-PIN</label><input id="joinPinInput" type="text" placeholder="z. B. 482910" /></div>
+            <div><label>Name</label><input id="joinNameInput" type="text" placeholder="Dein Name" /></div>
+            <button type="button" class="primary" onclick="playerJoin()">Beitreten</button>
+          </div>
+          <div id="playerStatus" class="status-note">Nicht verbunden.</div>
+          <div id="playerBanner" class="banner"></div>
+          <div class="bingo-board-wrap"><div class="bingo-grid" id="playerGrid"></div></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="overlay" class="overlay">
+  <div class="popup">
+    <div class="loader-ring"></div>
+    <div id="overlaySub" class="credit">BINGO</div>
+    <h2 id="overlayTitle">BINGO!</h2>
+    <div id="overlayText" style="font-size:15px;font-weight:700;"></div>
+  </div>
+</div>
+
+<script>
+const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
+let ws = null;
+let reconnectTimer = null;
+let pendingHostCreate = false;
+let rejoinAttempted = false;
+
+let role = "lobby";
+let hostPage = "spotify";
+let hostPin = sessionStorage.getItem("db_host_pin") || null;
+let hostToken = sessionStorage.getItem("db_host_token") || null;
+let playerPin = localStorage.getItem("db_player_pin") || null;
+let playerName = localStorage.getItem("db_player_name") || null;
+let lastEventTs = 0;
+let latestRoom = null;
+let activeAudioSongId = null;
+let roundStarted = false;
+let songPlayedOnce = false;
+let spotifyReady = false;
+let spotifyLoadedUrl = "";
+
+const titleMusicAudio = new Audio("/audio/midnight_jackpot.mp3");
+titleMusicAudio.preload = "auto";
+titleMusicAudio.loop = true;
+titleMusicAudio.volume = 0.65;
+
+const bingoAudio = new Audio("/audio/winning_hand.mp3");
+bingoAudio.preload = "auto";
+bingoAudio.loop = false;
+bingoAudio.volume = 0.9;
+
+let lobbyMusicEnabled = true;
+let wasHostAudioPlayingBeforeBingo = false;
+
+function stopTitleMusic() {
+  try { titleMusicAudio.pause(); titleMusicAudio.currentTime = 0; } catch {}
+}
+
+function startTitleMusic() {
+  if (!lobbyMusicEnabled || songPlayedOnce) return;
+  titleMusicAudio.play().then(() => {
+    const btn = document.getElementById("bgmBtn");
+    if (btn) btn.textContent = "Titelmusik: An";
+  }).catch(() => {
+    const btn = document.getElementById("bgmBtn");
+    if (btn) btn.textContent = "Titelmusik: Klick zum Start";
+  });
+}
+
+function updatePromoSchedule() {
+  const now = new Date();
+  const dateStr = now.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+  const timeStr = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  const label = `${dateStr} · ${timeStr} Uhr`;
+  const h = document.getElementById("promoScheduleHeader");
+  const t = document.getElementById("promoScheduleText");
+  if (h) h.textContent = label;
+  if (t) t.textContent = `Datum: ${dateStr}  |  Uhrzeit: ${timeStr} Uhr`;
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  updateVisibility();
+  updatePromoSchedule();
+  startTitleMusic();
+});
+["pointerdown", "keydown", "touchstart"].forEach(evt => {
+  window.addEventListener(evt, () => {
+    if (lobbyMusicEnabled && !songPlayedOnce && titleMusicAudio.paused) startTitleMusic();
+  }, { once: false, passive: true });
+});
+
+function toggleLobbyMusic() {
+  lobbyMusicEnabled = !lobbyMusicEnabled;
+  document.getElementById("bgmBtn").textContent = lobbyMusicEnabled ? "Titelmusik: An" : "Titelmusik: Aus";
+  if (lobbyMusicEnabled && !songPlayedOnce) startTitleMusic();
+  else stopTitleMusic();
+}
+
+function playBingoFanfare() {
+  const hostAudio = document.getElementById("hostAudioPlayer");
+  if (hostAudio && !hostAudio.paused) { wasHostAudioPlayingBeforeBingo = true; hostAudio.pause(); }
+  else wasHostAudioPlayingBeforeBingo = false;
+  stopTitleMusic();
+  try { bingoAudio.pause(); bingoAudio.currentTime = 0; bingoAudio.play().catch(() => {}); } catch {}
+}
+
+bingoAudio.addEventListener("ended", () => {
+  const hostAudio = document.getElementById("hostAudioPlayer");
+  if (wasHostAudioPlayingBeforeBingo && hostAudio) { hostAudio.play().catch(() => {}); wasHostAudioPlayingBeforeBingo = false; }
+  else if (!songPlayedOnce && lobbyMusicEnabled) startTitleMusic();
+});
+
+function clearHostSession() {
+  hostPin = null; hostToken = null; rejoinAttempted = false;
+  sessionStorage.removeItem("db_host_pin"); sessionStorage.removeItem("db_host_token");
+}
+function sendWs(payload) {
+  if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(payload)); return true; }
+  return false;
+}
+let spotifySyncResolver = null;
+
+function connectWs() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  ws = new WebSocket(`${wsProtocol}//${location.host}`);
+  ws.addEventListener("open", () => {
+    if (pendingHostCreate) { pendingHostCreate = false; sendWs({ type: "HOST_CREATE" }); }
+    else if (role === "host" && hostPin && hostToken && !rejoinAttempted) { rejoinAttempted = true; sendWs({ type: "HOST_REJOIN", pin: hostPin, hostToken }); }
+    else if (role === "player" && playerPin && playerName) sendWs({ type: "PLAYER_JOIN", pin: playerPin, name: playerName });
+  });
+  ws.addEventListener("message", (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "ERROR") {
+      if (msg.code === "INVALID_HOST_SESSION" && role === "host") { clearHostSession(); pendingHostCreate = false; sendWs({ type: "HOST_CREATE" }); return; }
+      alert(msg.message); return;
+    }
+    if (msg.type === "HOST_CREATED") {
+      hostPin = msg.pin; hostToken = msg.hostToken; rejoinAttempted = true;
+      sessionStorage.setItem("db_host_pin", hostPin); sessionStorage.setItem("db_host_token", hostToken);
+    }
+    if (msg.type === "SPOTIFY_SYNCED" && spotifySyncResolver) {
+      const fn = spotifySyncResolver; spotifySyncResolver = null; fn(msg);
+    }
+    if (msg.type === "ROOM_STATE") { latestRoom = msg.room; renderRoom(msg.room, msg.me || null); }
+  });
+  ws.addEventListener("close", () => {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connectWs, 1200);
+  });
+}
+connectWs();
+
+function updateVisibility() {
+  const isLobby = role === "lobby", isPlayer = role === "player", isHost = role === "host";
+  document.getElementById("lobbyView").classList.toggle("hidden", !isLobby);
+  document.getElementById("playerView").classList.toggle("hidden", !isPlayer);
+  document.getElementById("hostStepSpotify").classList.toggle("hidden", !(isHost && hostPage === "spotify"));
+  document.getElementById("hostStepRunde").classList.toggle("hidden", !(isHost && hostPage === "runde"));
+  document.getElementById("hostStepPromo").classList.toggle("hidden", !(isHost && hostPage === "promo"));
+  document.getElementById("hostStepStart").classList.toggle("hidden", !(isHost && hostPage === "start"));
+  document.getElementById("navHostBtn").classList.toggle("hidden", isPlayer);
+  if (isHost && hostPage === "promo") updatePromoSchedule();
+}
+function chooseRole(v) { role = v; updateVisibility(); }
+function setHostPage(p) { hostPage = p; updateVisibility(); if (latestRoom && role === "host") renderRoom(latestRoom, null); }
+
+function enterFromSplash() {
+  const splash = document.getElementById("splashScreen");
+  splash.classList.add("hidden");
+  splash.style.display = "none";
+  startTitleMusic();
+  const pinParam = new URLSearchParams(location.search).get("pin");
+  if (pinParam) {
+    document.getElementById("joinPinInput").value = pinParam;
+    if (playerName) document.getElementById("joinNameInput").value = playerName;
+    chooseRole("player");
+    if (playerPin === pinParam && playerName) sendWs({ type: "PLAYER_JOIN", pin: playerPin, name: playerName });
+    return;
+  }
+  role = "lobby";
+  updateVisibility();
+}
+
+function chooseDjMode() {
+  role = "host"; hostPage = "spotify"; updateVisibility();
+  if (hostPin && hostToken) { rejoinAttempted = true; if (!sendWs({ type: "HOST_REJOIN", pin: hostPin, hostToken })) connectWs(); }
+  else { pendingHostCreate = true; if (!sendWs({ type: "HOST_CREATE" })) connectWs(); }
+}
+
+function chooseSchwoofMode() {
+  if (playerPin) document.getElementById("joinPinInput").value = playerPin;
+  if (playerName) document.getElementById("joinNameInput").value = playerName;
+  chooseRole("player");
+}
+
+function startHost(forceNew = false) {
+  role = "host"; hostPage = "spotify"; updateVisibility();
+  startTitleMusic();
+  if (forceNew) { clearHostSession(); pendingHostCreate = true; if (!sendWs({ type: "HOST_CREATE" })) connectWs(); return; }
+  if (hostPin && hostToken) { rejoinAttempted = true; if (!sendWs({ type: "HOST_REJOIN", pin: hostPin, hostToken })) connectWs(); }
+  else { pendingHostCreate = true; if (!sendWs({ type: "HOST_CREATE" })) connectWs(); }
+}
+
+function setSpotifyProgress(pct, text) {
+  const loader = document.getElementById("spotifyLoader");
+  loader.classList.remove("hidden");
+  document.getElementById("spotifyProgressBar").style.width = `${pct}%`;
+  document.getElementById("spotifyPct").textContent = `${pct}%`;
+  document.getElementById("spotifyLoaderText").textContent = text;
+}
+
+function onSpotifyInputChange() {
+  const url = document.getElementById("spotifyUrlInput").value.trim();
+  if (url !== spotifyLoadedUrl) {
+    spotifyReady = false;
+    document.getElementById("spotifyNextBtn").disabled = true;
+  }
+}
+
+function syncSpotifyBackground(url) {
+  return new Promise((resolve) => {
+    let pct = 15;
+    setSpotifyProgress(pct, "Verbinde mit Spotify-Playlist…");
+    const iv = setInterval(() => { pct = Math.min(85, pct + 14); setSpotifyProgress(pct, "Lade Trackliste…"); }, 220);
+    const timer = setTimeout(() => { clearInterval(iv); spotifySyncResolver = null; resolve({ ok: false, error: "Timeout" }); }, 12000);
+    spotifySyncResolver = (msg) => { clearInterval(iv); clearTimeout(timer); resolve(msg); };
+    if (!sendWs({ type: "HOST_SYNC_SPOTIFY", url })) {
+      clearInterval(iv); clearTimeout(timer); spotifySyncResolver = null; resolve({ ok: false, error: "Keine Verbindung" });
+    }
+  });
+}
+
+async function loadSpotifyPlaylist() {
+  const url = document.getElementById("spotifyUrlInput").value.trim();
+  const alertEl = document.getElementById("spotifyPrivateAlert");
+  const statusEl = document.getElementById("spotifyStatus");
+  const nextBtn = document.getElementById("spotifyNextBtn");
+  const loadBtn = document.getElementById("spotifyLoadBtn");
+
+  alertEl.classList.add("hidden");
+  nextBtn.disabled = true;
+  spotifyReady = false;
+
+  const embedUrl = toSpotifyEmbedUrl(url);
+  if (!url || !embedUrl) {
+    alertEl.innerHTML = "Bitte gib einen gültigen <strong>öffentlichen Spotify-Playlist-Link</strong> ein oder nutze <strong>Resident DJ anfragen</strong>.";
+    alertEl.classList.remove("hidden");
+    return;
+  }
+
+  loadBtn.disabled = true;
+  const res = await syncSpotifyBackground(url);
+  loadBtn.disabled = false;
+
+  if (res && res.ok && Number(res.count) > 0) {
+    const wrap = document.getElementById("spotifyEmbedWrap");
+    wrap.dataset.src = embedUrl;
+    wrap.innerHTML = `<iframe class="spotify-embed" src="${embedUrl}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+    setSpotifyProgress(100, `${res.count} Songs geladen — Playlist wird angezeigt.`);
+    statusEl.textContent = `${res.count} Songs aus Spotify übernommen.`;
+    spotifyReady = true;
+    spotifyLoadedUrl = url;
+    nextBtn.disabled = false;
+  } else {
+    setSpotifyProgress(0, "Import fehlgeschlagen");
+    statusEl.textContent = "Playlist nicht öffentlich oder nicht erreichbar.";
+    alertEl.classList.remove("hidden");
+    nextBtn.disabled = true;
+  }
+}
+
+function useResidentDjPlaylist() {
+  document.getElementById("spotifyPrivateAlert").classList.add("hidden");
+  setSpotifyProgress(100, "Resident DJ Playlist bereit.");
+  document.getElementById("spotifyStatus").textContent = "Resident DJ angefragt — Standard-Pool aktiv.";
+  spotifyReady = true;
+  spotifyLoadedUrl = "__resident_dj__";
+  document.getElementById("spotifyNextBtn").disabled = false;
+}
+
+function goHostStepRunde() {
+  if (!spotifyReady) return;
+  setHostPage("runde");
+}
+
+function hostRollPool() {
+  sendWs({ type: "HOST_ROLL_POOL", poolSize: Number(document.getElementById("poolSizeInput").value) || 70 });
+  document.getElementById("rundeStatus").textContent = "Plattenkoffer neu gemischt.";
+}
+
+function renderQrInto(container, joinUrl, size) {
+  if (!container) return;
+  const remoteUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=2&data=${encodeURIComponent(joinUrl)}`;
+  const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/><rect x="8" y="8" width="24" height="24" fill="#240538"/><rect x="68" y="8" width="24" height="24" fill="#240538"/><rect x="8" y="68" width="24" height="24" fill="#240538"/><rect x="42" y="42" width="16" height="16" fill="#3b0d59"/></svg>`)}`;
+  container.innerHTML = `<img width="${size}" height="${size}" alt="QR" src="${remoteUrl}" />`;
+  const img = container.querySelector("img");
+  if (img) img.onerror = () => { img.src = fallbackSvg; };
+}
+
+function hostSetRound() {
+  roundStarted = false;
+  sendWs({
+    type: "HOST_SET_ROUND",
+    participants: Number(document.getElementById("participantsInput").value) || 20,
+    poolSize: Number(document.getElementById("poolSizeInput").value) || 70,
+    duration: Number(document.getElementById("durationInput").value) || 60
+  });
+  const pin = latestRoom?.pin || hostPin || "------";
+  const joinUrl = `${location.origin}${location.pathname}?pin=${pin}`;
+  document.getElementById("promoPin").textContent = pin;
+  document.getElementById("promoJoinUrl").textContent = joinUrl;
+  renderQrInto(document.getElementById("promoQrWrap"), joinUrl, 192);
+  updatePromoSchedule();
+  hostPage = "promo";
+  updateVisibility();
+}
+
+function enterPartyPlayerPage() {
+  roundStarted = true;
+  hostPage = "start";
+  updateVisibility();
+  if (latestRoom) renderRoom(latestRoom, null);
+}
+
+function hostEndRound() { sendWs({ type: "HOST_END_ROUND" }); }
+function hostResetRound() { roundStarted = false; songPlayedOnce = false; sendWs({ type: "HOST_RESET_ROUND" }); startTitleMusic(); }
+
+function toSpotifyEmbedUrl(url) {
+  if (!url) return "";
+  const m = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track)\/([a-zA-Z0-9]+)/);
+  return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0` : "";
+}
+
+let sharedAudioCtx = null;
+function playTransitionFx(mode) {
+  return new Promise((resolve) => {
+    if (!mode || mode === "none") return resolve();
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+      if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume().catch(() => {});
+      const ctx = sharedAudioCtx;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      filter.type = "lowpass";
+      if (mode === "backspin") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(52, now + 0.45);
+        filter.frequency.setValueAtTime(2400, now);
+        filter.frequency.exponentialRampToValueAtTime(280, now + 0.45);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.49);
+        setTimeout(resolve, 500);
+      } else {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.58);
+        filter.frequency.setValueAtTime(1800, now);
+        filter.frequency.exponentialRampToValueAtTime(220, now + 0.58);
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+        osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.63);
+        setTimeout(resolve, 640);
+      }
+    } catch { resolve(); }
+  });
+}
+
+let __songOneMinTimer = null;
+function armOneMinuteStop(audio, hint) {
+  if (__songOneMinTimer) clearTimeout(__songOneMinTimer);
+  __songOneMinTimer = setTimeout(() => {
+    if (audio && !audio.paused) {
+      audio.pause();
+      activeAudioSongId = null;
+      if (hint) hint.textContent = "1 Minute erreicht — Song pausiert.";
+    }
+  }, 60000);
+}
+
+async function hostPlayAndToggle(songId) {
+  songPlayedOnce = true;
+  stopTitleMusic();
+  sendWs({ type: "HOST_TOGGLE_SONG", songId });
+  const song = latestRoom?.songs?.find(s => s.id === songId);
+  if (!song) return;
+  const audio = document.getElementById("hostAudioPlayer");
+  const hint = document.getElementById("audioHint");
+  const fxMode = document.getElementById("fxSelect")?.value || "backspin";
+  if (activeAudioSongId === songId && !audio.paused) {
+    audio.pause();
+    if (__songOneMinTimer) clearTimeout(__songOneMinTimer);
+    activeAudioSongId = null;
+    hint.textContent = "Pausiert.";
+    return;
+  }
+  if (!audio.paused && activeAudioSongId !== null && activeAudioSongId !== songId) {
+    audio.pause();
+    hint.textContent = `Übergang (${fxMode})…`;
+    await playTransitionFx(fxMode);
+  } else {
+    hint.textContent = `Lade Preview für „${song.title}“…`;
+  }
+  try {
+    const res = await fetch(`/api/audio-preview?title=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}`);
+    const data = await res.json();
+    if (data.previewUrl) {
+      audio.src = data.previewUrl;
+      activeAudioSongId = songId;
+      await audio.play();
+      armOneMinuteStop(audio, hint);
+      hint.textContent = `Preview (max. 1 Min): ${song.title} — ${song.artist}`;
+    } else hint.textContent = "Keine Preview gefunden.";
+  } catch { hint.textContent = "Audio-Preview nicht verfügbar."; }
+}
+
+function playerJoin() {
+  const pin = document.getElementById("joinPinInput").value.trim();
+  const name = document.getElementById("joinNameInput").value.trim();
+  if (pin && name) { playerPin = pin; playerName = name; localStorage.setItem("db_player_pin", pin); localStorage.setItem("db_player_name", name); }
+  sendWs({ type: "PLAYER_JOIN", pin, name });
+}
+function playerToggleCell(index) { sendWs({ type: "PLAYER_TOGGLE_CELL", index }); }
+
+function showOverlay(sub, title, text) {
+  document.getElementById("overlaySub").textContent = sub;
+  document.getElementById("overlayTitle").textContent = title;
+  document.getElementById("overlayText").textContent = text;
+  const el = document.getElementById("overlay");
+  el.classList.add("show");
+  playBingoFanfare();
+  const durMs = (Number.isFinite(bingoAudio.duration) && bingoAudio.duration > 1) ? Math.min(bingoAudio.duration * 1000, 20000) : 10000;
+  clearTimeout(window.__bingoOverlayTimer);
+  window.__bingoOverlayTimer = setTimeout(() => el.classList.remove("show"), durMs);
+}
+
+function renderHostSongs() {
+  if (!latestRoom) return;
+  const q = (document.getElementById("songSearchInput").value || "").toLowerCase().trim();
+  const poolSet = new Set(latestRoom.poolSongIds || []);
+  const baseList = poolSet.size > 0 ? latestRoom.songs.filter(s => poolSet.has(s.id)) : latestRoom.songs;
+  const list = baseList.filter(s => !q || s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q));
+  document.getElementById("hostSongs").innerHTML = list.length
+    ? list.map(s => `<div class="song-row ${s.played ? "played" : ""}"><div style="min-width:0;"><strong>${s.id}. ${esc(s.title)}</strong><div style="font-size:11px;color:#5b4b6b;">${esc(s.artist)}</div></div><button type="button" class="${s.played ? "active-track" : ""}" onclick="hostPlayAndToggle(${s.id})">${s.played ? "Gespielt ✓" : "▶"}</button></div>`).join("")
+    : `<div style="padding:12px;color:#5b4b6b;">Keine Treffer.</div>`;
+}
+
+function renderRoom(room, me) {
+  if (room.currentSongId != null || room.songs.some(s => s.played)) { songPlayedOnce = true; stopTitleMusic(); }
+  if (room.lastEvent && room.lastEvent.ts > lastEventTs) {
+    lastEventTs = room.lastEvent.ts;
+    const ev = room.lastEvent;
+    if (ev.kind === "BINGO" || ev.kind === "GAME_OVER") showOverlay(ev.isFinal ? "5 / 5 BINGOS" : `${ev.bingoCount} / 5 BINGOS`, ev.isFinal ? "SPIEL BEENDET" : "BINGO", `${ev.playerName} (Sheet #${ev.sheetNum})`);
+    else if (ev.kind === "END_ROUND") {
+      roundStarted = false; songPlayedOnce = false; role = "lobby"; updateVisibility();
+      const splash = document.getElementById("splashScreen"); splash.classList.remove("hidden"); splash.style.display = ""; startTitleMusic();
+      return;
+    }
+  }
+  if (role === "host") {
+    document.getElementById("step1Pin").textContent = room.pin;
+    document.getElementById("hostPin").textContent = room.pin;
+    document.getElementById("promoPin").textContent = room.pin;
+    const joinUrl = `${location.origin}${location.pathname}?pin=${room.pin}`;
+    document.getElementById("joinUrlText").textContent = joinUrl;
+    document.getElementById("promoJoinUrl").textContent = joinUrl;
+    renderQrInto(document.getElementById("qrWrap"), joinUrl, 84);
+    renderQrInto(document.getElementById("promoQrWrap"), joinUrl, 192);
+    updatePromoSchedule();
+    document.getElementById("statPlayers").textContent = room.players.length;
+    document.getElementById("statPool").textContent = room.poolSize;
+    document.getElementById("statPlayed").textContent = room.songs.filter(s => s.played).length;
+    document.getElementById("statBingos").textContent = `${room.bingoOrder.length}/${room.bingoGoal}`;
+    if (document.activeElement !== document.getElementById("poolSizeInput")) document.getElementById("poolSizeInput").value = room.poolSize;
+    const cur = room.songs.find(s => s.id === room.currentSongId);
+    document.getElementById("currentSongBox").textContent = cur ? `${cur.title} — ${cur.artist}` : "Noch kein Song gespielt";
+    const hb = document.getElementById("hostBanner");
+    if (room.gameOver) { hb.textContent = "Runde beendet: " + room.bingoOrder.map((b, i) => `#${i+1} ${b.name}`).join(" · "); hb.classList.add("show"); }
+    else hb.classList.remove("show");
+    renderHostSongs();
+    document.getElementById("hostPlayers").innerHTML = room.players.length
+      ? room.players.map(p => `<div class="player-row"><div><strong>${esc(p.name)}</strong> · #${p.sheetNum} · ${p.marksCount}/25</div><div>${p.bingo ? `<span class="bingo-pill">#${p.bingoOrderNum}</span>` : ""}</div></div>`).join("")
+      : `<div style="color:#5b4b6b;">Noch keine Spieler.</div>`;
+  }
+  if (role === "player" && me) {
+    document.getElementById("navHostBtn").classList.add("hidden");
+    const playedSet = new Set(room.playedSongIds || []);
+    const verifiedMarks = me.sheetSongs.filter((s, idx) => me.marks[idx] && playedSet.has(s.id)).length;
+    document.getElementById("playerStatus").textContent = `${me.name} · PIN ${room.pin} · Sheet #${me.sheetNum} · ${me.marks.filter(Boolean).length}/25 markiert (${verifiedMarks} gespielt)`;
+    const pb = document.getElementById("playerBanner");
+    if (room.gameOver) { pb.textContent = "Die Runde wurde beendet."; pb.classList.add("show"); }
+    else pb.classList.remove("show");
+    document.getElementById("playerGrid").innerHTML = me.sheetSongs.map((s, idx) => `<div class="cell ${me.marks[idx] ? "marked" : ""}" onclick="playerToggleCell(${idx})"><strong>${esc(s.title)}</strong><span>${esc(s.artist)}</span></div>`).join("");
+  }
+}
+
+function esc(str) {
+  return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+}
+</script>
+</body>
+</html>
+
