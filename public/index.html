@@ -1288,7 +1288,10 @@
         <section id="hostStepStart" class="section-box hidden">
           <div class="section-head">
             <h2>Start</h2>
-            <span class="section-tag">Live-Runde</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="hostProjectBtn" onclick="openProjectorTab()" title="Auf Beamer / Zweitbildschirm in neuem Tab projizieren"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><rect x="2" y="7" width="14" height="10" rx="2"/><circle cx="7" cy="12" r="2"/><polygon points="16,10 22,7 22,17 16,14"/><line x1="6" y1="20" x2="12" y2="20"/><line x1="9" y1="17" x2="9" y2="20"/></svg>Beamer / TV</button>
+              <span class="section-tag">Live-Runde</span>
+            </div>
           </div>
           <div class="start-grid">
             <div class="panel">
@@ -1349,7 +1352,6 @@
           <div class="section-head">
             <h2>Spieler-Karte</h2>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" id="playerProjectBtn" onclick="openProjectorTab()" title="Auf Beamer / Zweitbildschirm in neuem Tab projizieren"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><rect x="2" y="7" width="14" height="10" rx="2"/><circle cx="7" cy="12" r="2"/><polygon points="16,10 22,7 22,17 16,14"/><line x1="6" y1="20" x2="12" y2="20"/><line x1="9" y1="17" x2="9" y2="20"/></svg>Beamer</button>
               <button type="button" id="playerStartBtn" onclick="goToStartScreen()">Startseite</button>
               <span class="section-tag">Selbst markieren</span>
             </div>
@@ -2037,41 +2039,44 @@ function initProjectorModeIfNeeded() {
       text-align: center;
     }
     #projectorJoinBox {
-      position: relative;
+      position: fixed;
+      left: 3.5vw;
+      bottom: 4vh;
       z-index: 3;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 18px;
-      padding: 24px 34px;
-      border-radius: 20px;
-      background: rgba(16, 6, 30, 0.72);
-      border: 2px solid rgba(255, 80, 250, 0.65);
-      box-shadow: 0 0 38px rgba(217, 70, 239, 0.45);
-      backdrop-filter: blur(6px);
-      transition: opacity 0.25s ease, transform 0.25s ease;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 0;
+      margin: 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      backdrop-filter: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
     }
     #projectorJoinBox.hidden-bingo {
       opacity: 0;
-      transform: scale(0.92);
+      transform: translateY(14px);
       pointer-events: none;
-      position: absolute;
     }
     #projectorQr {
-      width: min(26vw, 26vh, 260px);
-      height: min(26vw, 26vh, 260px);
+      width: min(18vw, 18vh, 175px);
+      height: min(18vw, 18vh, 175px);
       object-fit: contain;
-      background: #ffffff;
-      padding: 10px;
-      border-radius: 12px;
+      background: transparent;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
     }
     #projectorPin {
       font-family: "Denk One", sans-serif !important;
-      font-size: clamp(32px, 5vw, 68px);
+      font-size: clamp(24px, 3.4vw, 44px);
       font-weight: 700;
-      letter-spacing: 0.22em;
+      letter-spacing: 0.2em;
       color: #fff6ff;
-      text-shadow: 0 0 16px #ff2df5, 0 0 34px #b517ff;
+      text-shadow: 0 0 12px #ff2df5, 0 0 26px #b517ff;
     }
     #projectorBingoOverlay {
       position: fixed;
@@ -2146,10 +2151,10 @@ function initProjectorModeIfNeeded() {
     gifEl.src = "/assets/wenden.gif?t=" + Date.now();
     const t1 = setTimeout(() => {
       gifEl.src = "/assets/asche.gif?t=" + Date.now();
-    }, 1800);
+    }, 650);
     const t2 = setTimeout(() => {
       gifEl.src = "/assets/platte.gif?t=" + Date.now();
-    }, 4600);
+    }, 1850);
     transitionTimers.push(t1, t2);
   }
 
