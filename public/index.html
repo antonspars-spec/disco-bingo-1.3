@@ -1224,6 +1224,7 @@
           <div id="spotifyStatus" class="status-note">Erst bei 100 % (oder mit Resident DJ) wird „Weiter“ freigeschaltet.</div>
           <div id="spotifyEmbedWrap"></div>
           <div class="wizard-footer">
+            <button type="button" id="step1Back" onclick="chooseRole('lobby')">← Zurück</button>
             <span class="credit">PIN: <strong id="step1Pin">------</strong></span>
             <div class="btn-row">
               <button type="button" id="spotifyNextBtn" class="primary" disabled onclick="goHostStepRunde()">Weiter → Runde einstellen</button>
@@ -1335,7 +1336,7 @@
           </div>
           <div class="wizard-footer">
             <div class="btn-row">
-              <button type="button" onclick="setHostPage('spotify')">Spotify</button>
+              <button type="button" onclick="setHostPage('promo')">← Zurück</button>
               <button type="button" onclick="setHostPage('runde')">Runde</button>
               <button type="button" onclick="setHostPage('promo')">Party-Promo - QR &amp; PIN</button>
             </div>
@@ -1539,6 +1540,15 @@ function updateVisibility() {
   document.getElementById("hostStepStart").classList.toggle("hidden", !(isHost && hostPage === "start"));
   document.getElementById("navHostBtn").classList.toggle("hidden", isPlayer);
   if (isHost && hostPage === "promo") updatePromoSchedule();
+  if (!(isHost && hostPage === "start")) stopPlayer();
+}
+function stopPlayer() {
+  if (autoOn) stopAutoPlay();
+  const a = document.getElementById("hostAudioPlayer");
+  if (a) { a.pause(); if (a.src) a.currentTime = 0; }
+  clearTimeout(__songOneMinTimer);
+  activeAudioSongId = null; wasHostAudioPlayingBeforeBingo = false; hostAudioWasPlayingBeforeHide = false;
+  crateSelect(null);
 }
 function chooseRole(v) { role = v; updateVisibility(); }
 function setHostPage(p) { hostPage = p; updateVisibility(); if (latestRoom && role === "host") renderRoom(latestRoom, null); }
@@ -1769,6 +1779,7 @@ function armOneMinuteStop(audio, hint) {
 async function hostPlayAndToggle(songId) {
   songPlayedOnce = true;
   stopTitleMusic();
+  crateSelect(songId);
   sendWs({ type: "HOST_TOGGLE_SONG", songId });
   
   const song = latestRoom?.songs?.find(s => s.id === songId);
@@ -1793,6 +1804,7 @@ async function hostPlayAndToggle(songId) {
   try {
     const res = await fetch(`/api/audio-preview?title=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}`);
     const data = await res.json();
+    if (role !== "host" || hostPage !== "start" || crateId !== songId) return;
     if (data.previewUrl) {
       audio.src = data.previewUrl;
       activeAudioSongId = songId;
@@ -1841,15 +1853,53 @@ function showOverlay(sub, title, text) {
   window.__bingoOverlayTimer = setTimeout(() => el.classList.remove("show"), durMs);
 }
 
+// Plattenkiste: [Datei, Hülle x,y,Breite,Höhe, Etikett links,oben,Breite,Höhe] in Bildpixeln (Basis 1932)
+const SLEEVES = [
+  ["hardcover1",298,246,1334,1446,690,385,560,240],
+  ["hardcover2",270,268,1415,1408,600,400,730,230],
+  ["hardcover3_",270,233,1386,1478,560,375,825,290],
+  ["hardcover_4",275,246,1383,1462,665,385,610,285],
+  ["hardcover_5",207,178,1513,1586,1020,335,530,235],
+  ["hardcover_6",205,172,1521,1606,485,335,950,290],
+  ["hardcover_7",240,223,1448,1502,430,345,1050,220],
+  ["hardcover_8",278,278,1376,1376,640,460,645,300]
+];
+let crateId = null;
+function sleeveHtml(s) {
+  const [f, x, y, w, h, lx, ly, lw, lh] = SLEEVES[s.id % SLEEVES.length];
+  const pc = v => (v * 100).toFixed(2) + "%";
+  return `<button type="button" class="lp" data-id="${s.id}" style="aspect-ratio:${w}/${h}" onclick="crateClick(${s.id})">
+    <img src="/assets/${f}.webp" alt="" loading="lazy" style="width:${pc(1932 / w)};left:${pc(-x / w)};transform:translateY(${pc(-y / 1932)})" />
+    <span class="lp-label" style="left:${pc((lx - x) / w)};top:${pc((ly - y) / h)};width:${pc(lw / w)};height:${pc(lh / h)}"><b>${s.id}. ${esc(s.title)}</b><i>${esc(s.artist)}</i></span></button>`;
+}
 function renderHostSongs() {
   if (!latestRoom) return;
   const q = (document.getElementById("songSearchInput").value || "").toLowerCase().trim();
   const poolSet = new Set(latestRoom.poolSongIds || []);
-  const baseList = poolSet.size > 0 ? latestRoom.songs.filter(s => poolSet.has(s.id)) : latestRoom.songs;
-  const list = baseList.filter(s => !q || s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q));
-  document.getElementById("hostSongs").innerHTML = list.length
-    ? list.map(s => `<div class="song-row ${s.played ? "played" : ""}"><div style="min-width:0;"><strong>${s.id}. ${esc(s.title)}</strong><div style="font-size:11px;color:#5b4b6b;">${esc(s.artist)}</div></div><button type="button" class="${s.played ? "active-track" : ""}" onclick="hostPlayAndToggle(${s.id})">${s.played ? "Gespielt ✓" : "▶"}</button></div>`).join("")
-    : `<div style="padding:12px;color:#5b4b6b;">Keine Treffer.</div>`;
+  const list = latestRoom.songs.filter(s => (!poolSet.size || poolSet.has(s.id)) && (!q || s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q)));
+  const box = document.getElementById("hostSongs");
+  const key = JSON.stringify(list.map(s => [s.id, s.title, s.artist]));
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.innerHTML = list.length ? list.map(sleeveHtml).join("") : `<div style="padding:12px;">Keine Treffer.</div>`;
+  }
+  const played = new Set(list.filter(s => s.played).map(s => s.id));
+  box.querySelectorAll(".lp").forEach(el => {
+    el.classList.toggle("played", played.has(Number(el.dataset.id)));
+    el.classList.toggle("on", Number(el.dataset.id) === crateId);
+  });
+}
+function crateSelect(id) {
+  crateId = id;
+  const box = document.getElementById("hostSongs");
+  if (!box) return;
+  box.querySelectorAll(".lp").forEach(el => el.classList.toggle("on", Number(el.dataset.id) === id));
+  const el = box.querySelector(".lp.on");
+  if (el) box.scrollTo({ top: el.offsetTop - 30, behavior: "smooth" });
+}
+function crateClick(id) {
+  if (id === activeAudioSongId) deckToggle();
+  else hostPlayAndToggle(id);
 }
 
 function renderRoom(room, me) {
@@ -2472,7 +2522,7 @@ const I18N = {
     searchPlaceholder: "Song oder Interpret suchen...",
     lblPlayersBingos: "Spieler & Bingos",
     noPlayersYet: "Noch keine Spieler.",
-    btnNavSpotify: "Spotify",
+    btnNavSpotify: "← Zurück",
     btnNavRound: "Runde",
     btnNavPromo: "Party-Promo - QR & PIN",
     btnEndRound: "Runde beenden",
@@ -2550,7 +2600,7 @@ const I18N = {
     searchPlaceholder: "Search song or artist...",
     lblPlayersBingos: "Players & Bingos",
     noPlayersYet: "No players yet.",
-    btnNavSpotify: "Spotify",
+    btnNavSpotify: "← Back",
     btnNavRound: "Round",
     btnNavPromo: "Party Promo - QR & PIN",
     btnEndRound: "End Round",
@@ -2631,6 +2681,7 @@ function applyTranslations() {
   setHtml("#spotifyPrivateAlert", t("spotifyAlert"));
   if (!spotifyReady) setText("#spotifyStatus", t("spotifyStatusDefault"));
   setText("#spotifyNextBtn", t("btnStep1Next"));
+  setText("#step1Back", t("btnBack"));
 
   // Step 2 Runde
   setText("#hostStepRunde .section-head h2", t("step2Title"));
@@ -2895,9 +2946,7 @@ function goToStartScreen() {
   #lobbyView .section-head h2 { font-size: clamp(30px, 6vw, 52px); text-shadow: 0 0 8px rgba(147,51,234,.55), 0 0 20px rgba(147,51,234,.4); }
   #hostStepSpotify .choice-col img { height: 150px; }
   /* Discokugel dreht sich horizontal */
-  .splash-kugel { animation: kugelDreh 4s linear infinite; transform-origin: center; }
   .progress-kugel { animation: kugelDrehTip 1.6s linear infinite; }
-  @keyframes kugelDreh { from { transform: perspective(600px) rotateY(0); } to { transform: perspective(600px) rotateY(360deg); } }
   @keyframes kugelDrehTip { from { transform: translateY(-50%) rotateY(0); } to { transform: translateY(-50%) rotateY(360deg); } }
   /* Host-2 */
   html body #hostStepRunde .crate-mixer-box { border: 0 !important; box-shadow: none !important; background: transparent !important; margin: auto !important; padding-top: 28px !important; flex-shrink: 0; }
@@ -2947,6 +2996,53 @@ function goToStartScreen() {
     if (!audio || !deck) return;
     ["play", "pause", "ended", "emptied"].forEach(e => audio.addEventListener(e, () => deck.classList.toggle("laeuft", !audio.paused && !audio.ended)));
   })();
+</script>
+<style>
+  /* Trennlinien Host-4 */
+  html body #hostStepStart .start-grid > .panel + .panel { border-left: 2px solid var(--ink) !important; }
+  @media (max-width: 900px) { html body #hostStepStart .start-grid > .panel + .panel { border-left: 0 !important; border-top: 2px solid var(--ink) !important; } }
+  /* Plattenkiste */
+  html body #hostSongs.song-list { position: relative; background: transparent !important; overflow-x: hidden; padding: 12px 8px 45%; max-height: 72vh; }
+  html body #hostSongs .lp { display: block; position: relative; width: min(80%, 290px); margin: 0 auto; margin-bottom: calc(min(80%, 290px) * -.6); padding: 0; border: 0 !important; background: transparent !important; filter: drop-shadow(0 -4px 5px rgba(43,26,24,.35)); transition: transform .35s, margin .35s; }
+  #hostSongs .lp img { position: absolute; top: 0; max-width: none; pointer-events: none; }
+  #hostSongs .lp.played img { filter: saturate(.45) brightness(.9); }
+  #hostSongs .lp:hover { transform: translateY(-8px); }
+  html body #hostSongs .lp.on { transform: translateX(8%) rotate(2deg); margin-top: 14px; margin-bottom: calc(min(80%, 290px) * -.4); }
+  .lp-label { position: absolute; display: flex; flex-direction: column; justify-content: center; padding: 0 3%; overflow: hidden; text-align: center; text-transform: none; line-height: 1.1; color: var(--ink); }
+  .lp-label b { font-size: 11.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lp-label i { font-size: 9.5px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Host-1: gleich große Buttons */
+  #hostStepSpotify .choice-col { flex: 1 1 0; min-width: 0; }
+  #hostStepSpotify .choice-card { height: 64px; padding-left: 8px; padding-right: 8px; overflow: hidden; }
+  #hostStepSpotify .choice-label { white-space: nowrap; }
+</style>
+<script>
+  // Text auf Host-1 so verkleinern, dass er in den Button passt
+  document.querySelectorAll("#hostStepSpotify .choice-card").forEach(btn => {
+    const label = btn.querySelector(".choice-label");
+    const fit = () => {
+      if (!btn.clientWidth) return;
+      label.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(label).fontSize);
+      while (size > 9 && label.offsetWidth > btn.clientWidth - 20) label.style.fontSize = (size -= 0.5) + "px";
+    };
+    new ResizeObserver(fit).observe(btn);
+    new MutationObserver(fit).observe(label, { childList: true });
+  });
+</script>
+<style>
+  /* gespielte Songs deutlich markieren */
+  #hostSongs .lp.played::after { content: "✓ Gespielt"; position: absolute; left: 4%; top: 5%; z-index: 2; padding: 3px 9px; transform: rotate(-9deg); background: #53274b; color: #fff8ee; border: 2px solid #fff8ee; border-radius: 4px; font-size: 13px; font-weight: 700; box-shadow: 0 2px 5px rgba(0,0,0,.4); }
+  html[lang="en"] #hostSongs .lp.played::after { content: "✓ Played"; }
+</style>
+<style>
+  /* alle Buttons in der Schrift des PLAY-Buttons */
+  html body button, html body button * { font-family: "Denk One", sans-serif !important; font-weight: 700 !important; }
+  html body button:not(.lp) { letter-spacing: 0.08em; }
+</style>
+<script>
+  // nach dem Laden der Schrift die Host-1-Beschriftungen neu einpassen
+  document.fonts.load('700 16px "Denk One"').then(() => document.querySelectorAll("#hostStepSpotify .choice-label").forEach(l => { l.textContent = l.textContent; }));
 </script>
 </body>
 </html>
