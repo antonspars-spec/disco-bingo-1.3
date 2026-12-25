@@ -1100,6 +1100,42 @@
     margin-top: 6px;
   }
 
+
+  /* === Spieler-Bingokarte garantiert sichtbar === */
+  #playerView .bingo-board-wrap {
+    width: 100%;
+    min-height: 320px;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    overflow: visible !important;
+    padding: 6px 0 12px;
+  }
+  #playerGrid {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 5px;
+    width: 100%;
+    max-width: 560px;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+  #playerGrid .cell {
+    display: flex !important;
+    min-height: 60px;
+    background: #fffdf8 !important;
+    border: 1.8px solid #2b1a18 !important;
+    color: #2b1a18 !important;
+  }
+  #playerGrid .cell.marked {
+    background: #53274b !important;
+    color: #fff8ee !important;
+  }
+  #playerGrid .cell.marked strong,
+  #playerGrid .cell.marked span {
+    color: #fff8ee !important;
+  }
+
 </style></style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Denk+One&family=Monoton&display=swap" />
 </head>
