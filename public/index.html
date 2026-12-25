@@ -1136,7 +1136,7 @@
     color: #fff8ee !important;
   }
 
-</style></style>
+</style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Denk+One&family=Monoton&display=swap" />
   <link rel="icon" href="/assets/kugl.webp" />
 </head>
@@ -1440,7 +1440,7 @@ function updatePromoSchedule() {
   if (t) t.textContent = `Datum: ${dateStr}  |  Uhrzeit: ${timeStr} Uhr`;
 }
 
-if (new URLSearchParams(location.search).get("projector") !== "1") {
+if (!__isProjectorMode) {
   window.addEventListener("DOMContentLoaded", () => {
     updateVisibility();
     updatePromoSchedule();
@@ -1977,11 +1977,11 @@ function initProjectorModeIfNeeded() {
 
   document.title = "Disco Bingo — Beamer / TV";
   const splash = document.getElementById("splashScreen");
-  if (splash) splash.style.display = "none";
+  if (splash) splash.remove();
   const shell = document.querySelector(".shell");
-  if (shell) shell.style.display = "none";
+  if (shell) shell.remove();
   const overlay = document.getElementById("overlay");
-  if (overlay) overlay.style.display = "none";
+  if (overlay) overlay.remove();
 
   const style = document.createElement("style");
   style.textContent = `
@@ -2007,24 +2007,31 @@ function initProjectorModeIfNeeded() {
       padding: 4vh 4vw;
       box-sizing: border-box;
     }
-    #projectorGif {
+    .projector-media {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
       z-index: 1;
+      opacity: 0;
+      transition: opacity 0.14s linear;
+      pointer-events: none;
+    }
+    .projector-media.active {
+      opacity: 1;
+      z-index: 2;
     }
     #projectorVignette {
       position: absolute;
       inset: 0;
-      background: radial-gradient(circle at center, rgba(9,3,18,0.12) 0%, rgba(9,3,18,0.68) 100%);
-      z-index: 2;
+      background: radial-gradient(circle at center, rgba(9,3,18,0.08) 0%, rgba(9,3,18,0.62) 100%);
+      z-index: 3;
       pointer-events: none;
     }
     #projectorTitle {
       position: relative;
-      z-index: 3;
+      z-index: 4;
       margin: 0;
       font-family: "Monoton", "Rambros", sans-serif !important;
       font-size: clamp(44px, 8.5vw, 118px);
@@ -2042,7 +2049,7 @@ function initProjectorModeIfNeeded() {
       position: fixed;
       left: 3.5vw;
       bottom: 4vh;
-      z-index: 3;
+      z-index: 5;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -2052,7 +2059,6 @@ function initProjectorModeIfNeeded() {
       background: transparent;
       border: none;
       box-shadow: none;
-      backdrop-filter: none;
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
     #projectorJoinBox.hidden-bingo {
@@ -2081,13 +2087,13 @@ function initProjectorModeIfNeeded() {
     #projectorBingoOverlay {
       position: fixed;
       inset: 0;
-      z-index: 10;
+      z-index: 12;
       display: none;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 16px;
-      background: rgba(18, 4, 38, 0.55);
+      background: rgba(18, 4, 38, 0.52);
       animation: bingoPulse 0.85s ease-in-out infinite alternate;
     }
     #projectorBingoOverlay.show {
@@ -2116,7 +2122,9 @@ function initProjectorModeIfNeeded() {
   const stage = document.createElement("div");
   stage.id = "projectorStage";
   stage.innerHTML = `
-    <img id="projectorGif" src="/assets/platte.gif" alt="Platte" />
+    <video id="vidPlatte" class="projector-media active" autoplay loop muted playsinline preload="auto"></video>
+    <video id="vidWenden" class="projector-media" autoplay loop muted playsinline preload="auto"></video>
+    <video id="vidAsche" class="projector-media" autoplay loop muted playsinline preload="auto"></video>
     <div id="projectorVignette"></div>
     <h1 id="projectorTitle">DISCO BINGO</h1>
     <div id="projectorJoinBox">
@@ -2130,7 +2138,38 @@ function initProjectorModeIfNeeded() {
   `;
   document.body.appendChild(stage);
 
-  const gifEl = document.getElementById("projectorGif");
+  const videos = {
+    platte: document.getElementById("vidPlatte"),
+    wenden: document.getElementById("vidWenden"),
+    asche: document.getElementById("vidAsche")
+  };
+
+  function attachVideoWithGifFallback(videoEl, baseName) {
+    const mp4Src = `/assets/${baseName}.mp4`;
+    const gifSrc = `/assets/${baseName}.gif`;
+    const srcMp4 = document.createElement("source");
+    srcMp4.src = mp4Src;
+    srcMp4.type = "video/mp4";
+    videoEl.appendChild(srcMp4);
+    videoEl.addEventListener("error", () => {
+      if (!videoEl.dataset.fallbackGif) {
+        videoEl.dataset.fallbackGif = "1";
+        const img = document.createElement("img");
+        img.src = gifSrc;
+        img.className = videoEl.className;
+        img.alt = baseName;
+        videoEl.replaceWith(img);
+        videos[baseName] = img;
+      }
+    }, { once: true });
+    videoEl.load();
+    videoEl.play().catch(() => {});
+  }
+
+  attachVideoWithGifFallback(videos.platte, "platte");
+  attachVideoWithGifFallback(videos.wenden, "wenden");
+  attachVideoWithGifFallback(videos.asche, "asche");
+
   const qrEl = document.getElementById("projectorQr");
   const pinEl = document.getElementById("projectorPin");
   const joinBox = document.getElementById("projectorJoinBox");
@@ -2138,8 +2177,24 @@ function initProjectorModeIfNeeded() {
   const bingoSub = document.getElementById("projectorBingoSub");
 
   let lastSongId = null;
+  let lastSeq = 0;
   let transitionTimers = [];
   let bingoHideTimer = null;
+
+  function showClip(name) {
+    Object.entries(videos).forEach(([key, el]) => {
+      if (!el) return;
+      if (key === name) {
+        el.classList.add("active");
+        if (typeof el.currentTime === "number") {
+          try { el.currentTime = 0; } catch {}
+        }
+        if (typeof el.play === "function") el.play().catch(() => {});
+      } else {
+        el.classList.remove("active");
+      }
+    });
+  }
 
   function clearTransitionTimers() {
     transitionTimers.forEach(id => clearTimeout(id));
@@ -2148,25 +2203,24 @@ function initProjectorModeIfNeeded() {
 
   function triggerSongTransition() {
     clearTransitionTimers();
-    gifEl.src = "/assets/wenden.gif?t=" + Date.now();
-    const t1 = setTimeout(() => {
-      gifEl.src = "/assets/asche.gif?t=" + Date.now();
-    }, 650);
-    const t2 = setTimeout(() => {
-      gifEl.src = "/assets/platte.gif?t=" + Date.now();
-    }, 1850);
+    showClip("wenden");
+    const t1 = setTimeout(() => showClip("asche"), 650);
+    const t2 = setTimeout(() => showClip("platte"), 1850);
     transitionTimers.push(t1, t2);
   }
 
   function applyProjectorState(payload) {
     if (!payload) return;
+    if (payload.seq && payload.seq === lastSeq && !payload.songChanged) return;
+    if (payload.seq) lastSeq = payload.seq;
+
     if (payload.pin) pinEl.textContent = payload.pin;
     if (payload.qrUrl && qrEl.src !== payload.qrUrl) qrEl.src = payload.qrUrl;
 
-    if (payload.songId !== null && payload.songId !== undefined && payload.songId !== lastSongId) {
-      const hadPreviousSong = lastSongId !== null;
+    if (payload.songId !== null && payload.songId !== undefined) {
+      const changed = (lastSongId !== null && payload.songId !== lastSongId) || Boolean(payload.songChanged);
       lastSongId = payload.songId;
-      if (hadPreviousSong || payload.songChanged) {
+      if (changed) {
         triggerSongTransition();
       }
     }
@@ -2185,7 +2239,7 @@ function initProjectorModeIfNeeded() {
     } else if (ev && ev.kind === "END_ROUND") {
       lastSongId = null;
       clearTransitionTimers();
-      gifEl.src = "/assets/platte.gif";
+      showClip("platte");
       bingoOverlay.classList.remove("show");
       joinBox.classList.remove("hidden-bingo");
     } else if (!bingoOverlay.classList.contains("show")) {
@@ -2223,12 +2277,14 @@ function initProjectorModeIfNeeded() {
     }
   });
 
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "t" || e.key === "T") triggerSongTransition();
+  });
+
   return true;
 }
 
-if (initProjectorModeIfNeeded()) {
-  throw new Error("__PROJECTOR_MODE__");
-}
+const __isProjectorMode = initProjectorModeIfNeeded();
 
 </script>
 
@@ -2515,7 +2571,7 @@ function setLanguage(lang) {
   applyTranslations();
 }
 
-window.addEventListener("DOMContentLoaded", () => applyTranslations());
+if (!__isProjectorMode) window.addEventListener("DOMContentLoaded", () => applyTranslations());
 
 let savedScrollY = 0;
 let savedPlayerBoxScrollTop = 0;
