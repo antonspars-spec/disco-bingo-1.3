@@ -1070,6 +1070,36 @@
     text-align: center;
   }
 
+
+  /* === DE / ENG Sprachauswahl === */
+  .lang-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    border: 1.8px solid var(--ink, #2b1a18);
+    background: var(--paper-card, #fbf6ec);
+    overflow: hidden;
+  }
+  .lang-switch button {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 5px 10px !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em;
+    background: transparent !important;
+    color: var(--ink, #2b1a18) !important;
+    cursor: pointer;
+    box-shadow: none !important;
+  }
+  .lang-switch button.lang-active {
+    background: var(--plum, #53274b) !important;
+    color: #fff8ee !important;
+  }
+  .splash-lang-switch {
+    margin-top: 6px;
+  }
+
 </style></style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Denk+One&family=Monoton&display=swap" />
 </head>
@@ -1079,6 +1109,10 @@
   <img src="/assets/kugl.webp" alt="Discokugel" class="splash-kugel" />
   <div class="splash-title">Disco Bingo</div>
   <button type="button" class="play-btn" onclick="event.stopPropagation(); enterFromSplash();">PLAY</button>
+  <div class="lang-switch splash-lang-switch" onclick="event.stopPropagation();">
+    <button type="button" id="splashLangDe" class="lang-active" onclick="setLanguage('de')">DE</button>
+    <button type="button" id="splashLangEn" onclick="setLanguage('en')">ENG</button>
+  </div>
   <div id="splashAudioNote" style="color:#374151;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Tippen für Titelmusik (falls Browser blockiert)</div>
 </div>
 
@@ -1095,6 +1129,10 @@
           <button type="button" class="primary" id="navHostBtn" onclick="startHost()">Host</button>
           <button type="button" onclick="chooseRole('player')">Spieler</button>
           <button type="button" id="bgmBtn" onclick="toggleLobbyMusic()">Titelmusik: An</button>
+          <div class="lang-switch">
+            <button type="button" id="navLangDe" class="lang-active" onclick="setLanguage('de')">DE</button>
+            <button type="button" id="navLangEn" onclick="setLanguage('en')">ENG</button>
+          </div>
         </div>
       </header>
 
@@ -1405,13 +1443,17 @@ function connectWs() {
   ws.addEventListener("open", () => {
     if (pendingHostCreate) { pendingHostCreate = false; sendWs({ type: "HOST_CREATE" }); }
     else if (role === "host" && hostPin && hostToken && !rejoinAttempted) { rejoinAttempted = true; sendWs({ type: "HOST_REJOIN", pin: hostPin, hostToken }); }
+    else if (pendingPlayerJoin) { sendWs({ type: "PLAYER_JOIN", pin: pendingPlayerJoin.pin, name: pendingPlayerJoin.name }); pendingPlayerJoin = null; }
     else if (role === "player" && playerPin && playerName) sendWs({ type: "PLAYER_JOIN", pin: playerPin, name: playerName });
   });
   ws.addEventListener("message", (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === "ERROR") {
       if (msg.code === "INVALID_HOST_SESSION" && role === "host") { clearHostSession(); pendingHostCreate = false; sendWs({ type: "HOST_CREATE" }); return; }
-      alert(msg.message); return;
+      const ps = document.getElementById("playerStatus");
+      const translatedMsg = typeof translateServerError === "function" ? translateServerError(msg.message) : msg.message;
+      if (role === "player" && ps) ps.textContent = translatedMsg;
+      alert(translatedMsg); return;
     }
     if (msg.type === "HOST_CREATED") {
       hostPin = msg.pin; hostToken = msg.hostToken; rejoinAttempted = true;
@@ -1702,11 +1744,27 @@ async function hostPlayAndToggle(songId) {
   } catch { hint.textContent = "Audio-Preview nicht verfügbar."; }
 }
 
+let pendingPlayerJoin = null;
 function playerJoin() {
   const pin = document.getElementById("joinPinInput").value.trim();
   const name = document.getElementById("joinNameInput").value.trim();
-  if (pin && name) { playerPin = pin; playerName = name; localStorage.setItem("db_player_pin", pin); localStorage.setItem("db_player_name", name); }
-  sendWs({ type: "PLAYER_JOIN", pin, name });
+  const statusEl = document.getElementById("playerStatus");
+  if (!pin || !name) {
+    if (statusEl) statusEl.textContent = "Bitte Game-PIN und Name eingeben.";
+    return;
+  }
+  playerPin = pin;
+  playerName = name;
+  localStorage.setItem("db_player_pin", pin);
+  localStorage.setItem("db_player_name", name);
+  if (sendWs({ type: "PLAYER_JOIN", pin, name })) {
+    pendingPlayerJoin = null;
+    if (statusEl) statusEl.textContent = "Verbinde mit Raum " + pin + "…";
+  } else {
+    pendingPlayerJoin = { pin, name };
+    if (statusEl) statusEl.textContent = "Verbinde mit Server…";
+    connectWs();
+  }
 }
 function playerToggleCell(index) { sendWs({ type: "PLAYER_TOGGLE_CELL", index }); }
 
@@ -1786,5 +1844,291 @@ function esc(str) {
   return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
 }
 </script>
+
+<script>
+let currentLang = localStorage.getItem("db_lang") || "de";
+
+const I18N = {
+  de: {
+    splashAudioNote: "Tippen für Titelmusik (falls Browser blockiert)",
+    navLobby: "Lobby",
+    navHost: "Host",
+    navPlayer: "Spieler",
+    bgmOn: "Titelmusik: An",
+    bgmOff: "Titelmusik: Aus",
+    bgmClick: "Titelmusik: Klick zum Start",
+    lobbyTitle: "Wer biste heute?",
+    lobbyTag: "Auswahl",
+    lobbySub: "Entscheide dich, ob du den Raum hostest oder als Spieler mit PIN einsteigst.",
+    choiceDj: "Icke bin der DJ",
+    choiceSchwoof: "Ick schwoofe nur",
+    step1Title: "Schritt 1 · Spotify-Playlist",
+    step1Tag: "Automatischer Import",
+    step1Label: "Öffentliche Spotify-Playlist (Link)",
+    step1Placeholder: "https://open.spotify.com/playlist/...",
+    btnLoadPlaylist: "Playlist laden",
+    btnResidentDj: "Resident DJ anfragen",
+    spotifyAlert: "Playlist konnte nicht direkt ausgelesen werden (Spotify-Limit/CORS). Nutze <strong>Resident DJ anfragen</strong> oder versuche es erneut.",
+    spotifyAlertInvalid: "Bitte gib einen gültigen <strong>öffentlichen Spotify-Playlist-Link</strong> ein oder nutze <strong>Resident DJ anfragen</strong>.",
+    spotifyStatusDefault: "Erst bei 100 % (oder mit Resident DJ) wird „Weiter“ freigeschaltet.",
+    btnStep1Next: "Weiter → Runde einstellen",
+    step2Title: "Schritt 2 · Runde & Pool",
+    step2Tag: "Vorbereitung",
+    lblSheets: "Sheets",
+    lblPoolSize: "Pool-Größe",
+    lblDuration: "Dauer (Min)",
+    btnShufflePool: "Plattenkoffer mischen",
+    btnBackSpotify: "← Spotify",
+    btnPromoteParty: "PARTY PROMOTEN",
+    promoTitle: "Party-Promo - QR & PIN",
+    btnBack: "← Zurück",
+    promoMusicHint: "Titelmusik läuft bis zum ersten Song",
+    btnStartParty: "Party starten",
+    startTitle: "Start",
+    startTag: "Live-Runde",
+    lblGamePin: "Game-PIN",
+    lblPlayers: "Spieler",
+    lblPool: "Pool",
+    lblPlayed: "Gespielt",
+    lblBingos: "Bingos",
+    noSongYet: "Noch kein Song gespielt",
+    lblTransition: "Übergang:",
+    fxBackspin: "Backspin (Vinyl)",
+    fxBrake: "Tape Stop",
+    fxNone: "Kein Effekt",
+    searchPlaceholder: "Song oder Interpret suchen...",
+    lblPlayersBingos: "Spieler & Bingos",
+    noPlayersYet: "Noch keine Spieler.",
+    btnNavSpotify: "Spotify",
+    btnNavRound: "Runde",
+    btnNavPromo: "Party-Promo - QR & PIN",
+    btnEndRound: "Runde beenden",
+    btnReset: "Reset",
+    btnNewRoom: "Neuer Raum",
+    playerTitle: "Spieler-Karte",
+    playerTag: "Selbst markieren",
+    lblPlayerPin: "Game-PIN",
+    lblPlayerName: "Name",
+    joinPinPlaceholder: "z. B. 482910",
+    joinNamePlaceholder: "Dein Name",
+    btnJoin: "Beitreten",
+    statusNotConnected: "Nicht verbunden.",
+    statusNeedPinName: "Bitte Game-PIN und Name eingeben.",
+    statusConnectingServer: "Verbinde mit Server…",
+    statusConnectingRoom: "Verbinde mit Raum",
+    errNoTicket: "Kein Ticket, du kommst noch nicht rein",
+    errInvalidPin: "PIN ungültig. Prüfe den Game-PIN vom Host.",
+    errNeedName: "Bitte einen Namen eingeben.",
+    bannerRoundEnded: "Die Runde wurde beendet.",
+    bannerHostEnded: "Runde beendet: ",
+    playedCheck: "Gespielt ✓",
+    noMatches: "Keine Treffer.",
+    residentReady: "Resident DJ Playlist bereit.",
+    residentActive: "Resident DJ angefragt — Standard-Pool aktiv.",
+    poolShuffled: "Plattenkoffer neu gemischt."
+  },
+  en: {
+    splashAudioNote: "Tap for theme music (if blocked by browser)",
+    navLobby: "Lobby",
+    navHost: "Host",
+    navPlayer: "Player",
+    bgmOn: "Theme Music: On",
+    bgmOff: "Theme Music: Off",
+    bgmClick: "Theme Music: Tap to start",
+    lobbyTitle: "Who are you today?",
+    lobbyTag: "Choose",
+    lobbySub: "Decide whether you want to host the room or join as a player with a PIN.",
+    choiceDj: "I'm the DJ",
+    choiceSchwoof: "I'm just dancing",
+    step1Title: "Step 1 · Spotify Playlist",
+    step1Tag: "Auto Import",
+    step1Label: "Public Spotify Playlist (Link)",
+    step1Placeholder: "https://open.spotify.com/playlist/...",
+    btnLoadPlaylist: "Load Playlist",
+    btnResidentDj: "Ask Resident DJ",
+    spotifyAlert: "Playlist could not be read directly (Spotify limit/CORS). Use <strong>Ask Resident DJ</strong> or try again.",
+    spotifyAlertInvalid: "Please enter a valid <strong>public Spotify playlist link</strong> or use <strong>Ask Resident DJ</strong>.",
+    spotifyStatusDefault: "“Next” unlocks at 100% (or with Resident DJ).",
+    btnStep1Next: "Next → Set up round",
+    step2Title: "Step 2 · Round & Pool",
+    step2Tag: "Setup",
+    lblSheets: "Sheets",
+    lblPoolSize: "Pool Size",
+    lblDuration: "Duration (min)",
+    btnShufflePool: "Shuffle Record Crate",
+    btnBackSpotify: "← Spotify",
+    btnPromoteParty: "PROMOTE PARTY",
+    promoTitle: "Party Promo - QR & PIN",
+    btnBack: "← Back",
+    promoMusicHint: "Theme music plays until the first song",
+    btnStartParty: "Start Party",
+    startTitle: "Start",
+    startTag: "Live Round",
+    lblGamePin: "Game PIN",
+    lblPlayers: "Players",
+    lblPool: "Pool",
+    lblPlayed: "Played",
+    lblBingos: "Bingos",
+    noSongYet: "No song played yet",
+    lblTransition: "Transition:",
+    fxBackspin: "Backspin (Vinyl)",
+    fxBrake: "Tape Stop",
+    fxNone: "No Effect",
+    searchPlaceholder: "Search song or artist...",
+    lblPlayersBingos: "Players & Bingos",
+    noPlayersYet: "No players yet.",
+    btnNavSpotify: "Spotify",
+    btnNavRound: "Round",
+    btnNavPromo: "Party Promo - QR & PIN",
+    btnEndRound: "End Round",
+    btnReset: "Reset",
+    btnNewRoom: "New Room",
+    playerTitle: "Player Card",
+    playerTag: "Tap to mark",
+    lblPlayerPin: "Game PIN",
+    lblPlayerName: "Name",
+    joinPinPlaceholder: "e.g. 482910",
+    joinNamePlaceholder: "Your name",
+    btnJoin: "Join",
+    statusNotConnected: "Not connected.",
+    statusNeedPinName: "Please enter Game PIN and name.",
+    statusConnectingServer: "Connecting to server…",
+    statusConnectingRoom: "Connecting to room",
+    errNoTicket: "No ticket, you can't come in yet",
+    errInvalidPin: "Invalid PIN. Check the Game PIN from the host.",
+    errNeedName: "Please enter a name.",
+    bannerRoundEnded: "The round has ended.",
+    bannerHostEnded: "Round ended: ",
+    playedCheck: "Played ✓",
+    noMatches: "No matches.",
+    residentReady: "Resident DJ playlist ready.",
+    residentActive: "Resident DJ selected — default pool active.",
+    poolShuffled: "Record crate shuffled."
+  }
+};
+
+function t(key) {
+  return (I18N[currentLang] && I18N[currentLang][key]) || I18N.de[key] || key;
+}
+
+function translateServerError(msg) {
+  if (!msg) return "";
+  if (currentLang === "en") {
+    if (msg.includes("Kein Ticket")) return t("errNoTicket");
+    if (msg.includes("PIN ungültig")) return t("errInvalidPin");
+    if (msg.includes("Bitte einen Namen")) return t("errNeedName");
+  }
+  return msg;
+}
+
+function applyTranslations() {
+  document.documentElement.lang = currentLang;
+  const setText = (sel, text) => { const el = document.querySelector(sel); if (el) el.textContent = text; };
+  const setHtml = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
+  const setPlaceholder = (sel, ph) => { const el = document.querySelector(sel); if (el) el.placeholder = ph; };
+
+  // Language buttons active state
+  ["splashLangDe", "navLangDe"].forEach(id => { const b = document.getElementById(id); if (b) b.classList.toggle("lang-active", currentLang === "de"); });
+  ["splashLangEn", "navLangEn"].forEach(id => { const b = document.getElementById(id); if (b) b.classList.toggle("lang-active", currentLang === "en"); });
+
+  // Splash & Header
+  setText("#splashAudioNote", t("splashAudioNote"));
+  const navBtns = document.querySelectorAll("#topNav > button");
+  if (navBtns[0]) navBtns[0].textContent = t("navLobby");
+  if (navBtns[1]) navBtns[1].textContent = t("navHost");
+  if (navBtns[2]) navBtns[2].textContent = t("navPlayer");
+  const bgmBtn = document.getElementById("bgmBtn");
+  if (bgmBtn) bgmBtn.textContent = lobbyMusicEnabled ? (titleMusicAudio.paused ? t("bgmClick") : t("bgmOn")) : t("bgmOff");
+
+  // Lobby
+  setText("#lobbyView .section-head h2", t("lobbyTitle"));
+  setText("#lobbyView .section-tag", t("lobbyTag"));
+  setText("#lobbyView .choice-stage > p", t("lobbySub"));
+  const choiceLabels = document.querySelectorAll("#lobbyView .choice-label");
+  if (choiceLabels[0]) choiceLabels[0].textContent = t("choiceDj");
+  if (choiceLabels[1]) choiceLabels[1].textContent = t("choiceSchwoof");
+
+  // Step 1 Spotify
+  setText("#hostStepSpotify .section-head h2", t("step1Title"));
+  setText("#hostStepSpotify .section-tag", t("step1Tag"));
+  setText("#hostStepSpotify label", t("step1Label"));
+  setPlaceholder("#spotifyUrl", t("step1Placeholder"));
+  setText("#spotifyLoadBtn span", t("btnLoadPlaylist"));
+  setText("#residentDjBtn span", t("btnResidentDj"));
+  setHtml("#spotifyPrivateAlert", t("spotifyAlert"));
+  if (!spotifyReady) setText("#spotifyStatus", t("spotifyStatusDefault"));
+  setText("#spotifyNextBtn", t("btnStep1Next"));
+
+  // Step 2 Runde
+  setText("#hostStepRunde .section-head h2", t("step2Title"));
+  setText("#hostStepRunde .section-tag", t("step2Tag"));
+  const rLabels = document.querySelectorAll("#hostStepRunde .row-3 label");
+  if (rLabels[0]) rLabels[0].textContent = t("lblSheets");
+  if (rLabels[1]) rLabels[1].textContent = t("lblPoolSize");
+  if (rLabels[2]) rLabels[2].textContent = t("lblDuration");
+  setText("#hostStepRunde .crate-mixer-box button", t("btnShufflePool"));
+  const rFootBtns = document.querySelectorAll("#hostStepRunde .wizard-footer button");
+  if (rFootBtns[0]) rFootBtns[0].textContent = t("btnBackSpotify");
+  if (rFootBtns[1]) rFootBtns[1].textContent = t("btnPromoteParty");
+
+  // Promo
+  setText("#hostStepPromo .section-head h2", t("promoTitle"));
+  const pFootBtns = document.querySelectorAll("#hostStepPromo .wizard-footer button");
+  if (pFootBtns[0]) pFootBtns[0].textContent = t("btnBack");
+  if (pFootBtns[1]) pFootBtns[1].textContent = t("btnStartParty");
+  setText("#hostStepPromo .wizard-footer .credit", t("promoMusicHint"));
+
+  // Start / Live Host
+  setText("#hostStepStart .section-head h2", t("startTitle"));
+  setText("#hostStepStart .section-tag", t("startTag"));
+  setText("#hostStepStart .pin-strip .credit", t("lblGamePin"));
+  const mKeys = document.querySelectorAll("#hostStepStart .metric .k");
+  if (mKeys[0]) mKeys[0].textContent = t("lblPlayers");
+  if (mKeys[1]) mKeys[1].textContent = t("lblPool");
+  if (mKeys[2]) mKeys[2].textContent = t("lblPlayed");
+  if (mKeys[3]) mKeys[3].textContent = t("lblBingos");
+  if (!latestRoom || latestRoom.currentSongId == null) setText("#currentSongBox", t("noSongYet"));
+  setText('label[for="fxSelect"]', t("lblTransition"));
+  const fxOpts = document.querySelectorAll("#fxSelect option");
+  if (fxOpts[0]) fxOpts[0].textContent = t("fxBackspin");
+  if (fxOpts[1]) fxOpts[1].textContent = t("fxBrake");
+  if (fxOpts[2]) fxOpts[2].textContent = t("fxNone");
+  setPlaceholder("#songSearchInput", t("searchPlaceholder"));
+  const panels = document.querySelectorAll("#hostStepStart .panel");
+  if (panels[2]) { const c = panels[2].querySelector(".credit"); if (c) c.textContent = t("lblPlayersBingos"); }
+  const sFootBtns = document.querySelectorAll("#hostStepStart .wizard-footer button");
+  if (sFootBtns[0]) sFootBtns[0].textContent = t("btnNavSpotify");
+  if (sFootBtns[1]) sFootBtns[1].textContent = t("btnNavRound");
+  if (sFootBtns[2]) sFootBtns[2].textContent = t("btnNavPromo");
+  if (sFootBtns[3]) sFootBtns[3].textContent = t("btnEndRound");
+  if (sFootBtns[4]) sFootBtns[4].textContent = t("btnReset");
+  if (sFootBtns[5]) sFootBtns[5].textContent = t("btnNewRoom");
+
+  // Player View
+  setText("#playerView .section-head h2", t("playerTitle"));
+  setText("#playerView .section-tag", t("playerTag"));
+  const pLabels = document.querySelectorAll("#playerView .join-row label");
+  if (pLabels[0]) pLabels[0].textContent = t("lblPlayerPin");
+  if (pLabels[1]) pLabels[1].textContent = t("lblPlayerName");
+  setPlaceholder("#joinPinInput", t("joinPinPlaceholder"));
+  setPlaceholder("#joinNameInput", t("joinNamePlaceholder"));
+  setText("#playerView .join-row button", t("btnJoin"));
+  const ps = document.getElementById("playerStatus");
+  if (ps && (ps.textContent === "Nicht verbunden." || ps.textContent === "Not connected.")) {
+    ps.textContent = t("statusNotConnected");
+  }
+
+  if (latestRoom && role === "host") renderHostSongs();
+}
+
+function setLanguage(lang) {
+  currentLang = lang === "en" ? "en" : "de";
+  localStorage.setItem("db_lang", currentLang);
+  applyTranslations();
+}
+
+window.addEventListener("DOMContentLoaded", () => applyTranslations());
+</script>
+
 </body>
 </html>
