@@ -365,7 +365,8 @@ function applyImportedSongs(room, rawSongs, replaceAll = true) {
       title: String(item.title || `Track ${i + 1}`).trim(),
       artist: String(item.artist || "Artist").trim(),
       played: false,
-      spotifyUri: item.spotifyUri || null
+      spotifyUri: item.spotifyUri || null,
+      durationMs: item.durationMs || null
     }))
     .slice(0, 100);
   if (clean.length < 1) return { ok: false, error: "Keine Songs gefunden." };
@@ -405,10 +406,25 @@ function spotifyLoginUrl(pin) {
   setTimeout(() => pendingLogins.delete(state), 10 * 60 * 1000);
   return "https://accounts.spotify.com/authorize?" + new URLSearchParams({
     client_id: SPOTIFY_CLIENT_ID, response_type: "code", redirect_uri: SPOTIFY_REDIRECT_URI,
-    scope: "playlist-read-private playlist-read-collaborative", state,
+    scope: "playlist-read-private playlist-read-collaborative streaming user-read-email user-read-private user-modify-playback-state", state,
     code_challenge_method: "S256",
     code_challenge: crypto.createHash("sha256").update(verifier).digest("base64url")
   });
+}
+
+function storeToken(room, t) {
+  room.spotifyToken = t.access_token;
+  room.spotifyRefresh = t.refresh_token || room.spotifyRefresh;
+  room.spotifyExpires = Date.now() + (t.expires_in || 3600) * 1000;
+}
+
+async function freshToken(room) {
+  if (room.spotifyRefresh && Date.now() > room.spotifyExpires - 60000) {
+    const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST",
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: room.spotifyRefresh, client_id: SPOTIFY_CLIENT_ID }) });
+    if (r.ok) storeToken(room, await r.json());
+  }
+  return room.spotifyToken;
 }
 
 async function finishSpotifyLogin(query) {
@@ -422,7 +438,7 @@ async function finishSpotifyLogin(query) {
       redirect_uri: SPOTIFY_REDIRECT_URI, client_id: SPOTIFY_CLIENT_ID, code_verifier: login.verifier })
   });
   if (!r.ok) return false;
-  room.spotifyToken = (await r.json()).access_token; // nur im Speicher, ca. 1 Stunde gültig
+  storeToken(room, await r.json()); // nur im Speicher
   for (const c of room.clients) if (c.role === "host") send(c.ws, { type: "SPOTIFY_CONNECTED" });
   return true;
 }
@@ -437,7 +453,7 @@ async function fetchPrivatePlaylist(url, token) {
     const data = await r.json();
     for (const e of data.items || []) {
       const t = e.item || e.track;
-      if (t?.name) songs.push({ title: t.name, artist: (t.artists || []).map(a => a.name).join(", "), spotifyUri: t.uri });
+      if (t?.name) songs.push({ title: t.name, artist: (t.artists || []).map(a => a.name).join(", "), spotifyUri: t.uri, durationMs: t.duration_ms });
     }
     if (!data.next) break;
   }
@@ -702,6 +718,11 @@ wss.on("connection", (ws) => {
       if (msg.type === "HOST_SPOTIFY_LOGIN") {
         if (!SPOTIFY_CLIENT_ID) send(ws, { type: "ERROR", message: "Spotify ist auf dem Server noch nicht eingerichtet." });
         else send(ws, { type: "SPOTIFY_AUTH", url: spotifyLoginUrl(boundRoom.pin) });
+        return;
+      }
+
+      if (msg.type === "HOST_SPOTIFY_TOKEN") {
+        send(ws, { type: "SPOTIFY_TOKEN", token: await freshToken(boundRoom).catch(() => null) });
         return;
       }
 
