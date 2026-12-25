@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -1767,7 +1768,7 @@ async function hostPlayAndToggle(songId) {
   songPlayedOnce = true;
   stopTitleMusic();
   sendWs({ type: "HOST_TOGGLE_SONG", songId });
-  if (latestRoom) broadcastToProjector({ ...latestRoom, currentSongId: songId }, { songChanged: true });
+  
   const song = latestRoom?.songs?.find(s => s.id === songId);
   if (!song) return;
   const audio = document.getElementById("hostAudioPlayer");
@@ -1859,6 +1860,7 @@ function renderRoom(room, me) {
     const ev = room.lastEvent;
     if (ev.kind === "BINGO" || ev.kind === "GAME_OVER") showOverlay(ev.isFinal ? "5 / 5 BINGOS" : `${ev.bingoCount} / 5 BINGOS`, ev.isFinal ? "SPIEL BEENDET" : "BINGO", `${ev.playerName} (Sheet #${ev.sheetNum})`);
     else if (ev.kind === "END_ROUND") {
+      if (role === "host") broadcastToProjector(room);
       roundStarted = false; songPlayedOnce = false; role = "lobby"; updateVisibility();
       const splash = document.getElementById("splashScreen"); splash.classList.remove("hidden"); splash.style.display = ""; startTitleMusic();
       return;
@@ -1948,7 +1950,7 @@ function buildProjectorPayload(room, extra = {}) {
     qrUrl,
     songId: room?.currentSongId ?? null,
     songTitle: curSong ? `${curSong.title} — ${curSong.artist}` : "",
-    bingoActive: Boolean(room?.gameOver || (room?.lastEvent && (room.lastEvent.kind === "BINGO" || room.lastEvent.kind === "GAME_OVER"))),
+    bingoActive: Boolean(room?.gameOver || room?.bingoOrder?.length),
     lastEvent: room?.lastEvent || null,
     ts: Date.now(),
     ...extra
@@ -1979,7 +1981,7 @@ function openProjectorTab() {
       broadcastToProjector({ ...latestRoom, pin: pin || latestRoom.pin }, { songChanged: false });
     }
 
-    const win = window.open(url, "_blank");
+    const win = window.open(url, "discoBingoBeamer");
     if (win) {
       try { win.focus(); } catch {}
       projectorWindow = win;
@@ -2173,7 +2175,7 @@ function initProjectorModeIfNeeded() {
     srcMp4.src = mp4Src;
     srcMp4.type = "video/mp4";
     videoEl.appendChild(srcMp4);
-    videoEl.addEventListener("error", () => {
+    srcMp4.addEventListener("error", () => {
       if (!videoEl.dataset.fallbackGif) {
         videoEl.dataset.fallbackGif = "1";
         const img = document.createElement("img");
@@ -2198,7 +2200,8 @@ function initProjectorModeIfNeeded() {
   const bingoOverlay = document.getElementById("projectorBingoOverlay");
   const bingoSub = document.getElementById("projectorBingoSub");
 
-  let lastSongId = null;
+  let lastSongId;
+  let lastEventId;
   let lastSeq = 0;
   let transitionTimers = [];
   let bingoHideTimer = null;
@@ -2226,46 +2229,49 @@ function initProjectorModeIfNeeded() {
   function triggerSongTransition() {
     clearTransitionTimers();
     showClip("wenden");
-    const t1 = setTimeout(() => showClip("asche"), 650);
-    const t2 = setTimeout(() => showClip("platte"), 1850);
+    const t1 = setTimeout(() => showClip("asche"), 2400);
+    const t2 = setTimeout(() => showClip("platte"), 4800);
     transitionTimers.push(t1, t2);
   }
 
-  function applyProjectorState(payload) {
+  function hideBingo() {
+    clearTimeout(bingoHideTimer);
+    bingoOverlay.classList.remove("show");
+  }
+
+  function applyProjectorState(payload, silent) {
     if (!payload) return;
-    if (payload.seq && payload.seq === lastSeq && !payload.songChanged) return;
+    if (payload.seq && payload.seq === lastSeq) return;
     if (payload.seq) lastSeq = payload.seq;
 
-    if (payload.pin) pinEl.textContent = payload.pin;
+    if (payload.pin && payload.pin !== pinEl.textContent) {
+      // neuer Raum: alles zuruecksetzen
+      pinEl.textContent = payload.pin;
+      lastSongId = undefined;
+      hideBingo();
+    }
     if (payload.qrUrl && qrEl.src !== payload.qrUrl) qrEl.src = payload.qrUrl;
 
-    if (payload.songId !== null && payload.songId !== undefined) {
-      const changed = (lastSongId !== null && payload.songId !== lastSongId) || Boolean(payload.songChanged);
-      lastSongId = payload.songId;
-      if (changed) {
-        triggerSongTransition();
-      }
+    if ("songId" in payload && !("initial" in payload)) {
+      const songId = payload.songId ?? null;
+      if (lastSongId !== undefined && songId !== null && songId !== lastSongId) triggerSongTransition();
+      lastSongId = songId;
     }
 
     const ev = payload.lastEvent;
-    const isBingoEvent = Boolean(payload.bingoActive || (ev && (ev.kind === "BINGO" || ev.kind === "GAME_OVER")));
-    if (isBingoEvent) {
-      joinBox.classList.add("hidden-bingo");
-      bingoSub.textContent = ev && ev.playerName ? `${ev.playerName} (Sheet #${ev.sheetNum || ""})` : "BINGO!";
+    const eventId = ev ? `${ev.kind}-${ev.ts}` : "";
+    const isNew = eventId !== lastEventId;
+    lastEventId = eventId;
+
+    // QR & PIN bleiben weg, solange es in der Runde ein Bingo gibt
+    joinBox.classList.toggle("hidden-bingo", Boolean(payload.bingoActive));
+
+    if (!payload.bingoActive) hideBingo();
+    else if (!silent && isNew && ev && (ev.kind === "BINGO" || ev.kind === "GAME_OVER")) {
+      hideBingo();
+      bingoSub.textContent = ev.playerName ? `${ev.playerName} (Sheet #${ev.sheetNum || ""})` : "";
       bingoOverlay.classList.add("show");
-      if (bingoHideTimer) clearTimeout(bingoHideTimer);
-      bingoHideTimer = setTimeout(() => {
-        bingoOverlay.classList.remove("show");
-        joinBox.classList.remove("hidden-bingo");
-      }, 9000);
-    } else if (ev && ev.kind === "END_ROUND") {
-      lastSongId = null;
-      clearTransitionTimers();
-      showClip("platte");
-      bingoOverlay.classList.remove("show");
-      joinBox.classList.remove("hidden-bingo");
-    } else if (!bingoOverlay.classList.contains("show")) {
-      joinBox.classList.remove("hidden-bingo");
+      bingoHideTimer = setTimeout(hideBingo, 9000);
     }
   }
 
@@ -2276,13 +2282,13 @@ function initProjectorModeIfNeeded() {
       pin: urlPin,
       joinUrl,
       qrUrl: `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=2&data=${encodeURIComponent(joinUrl)}`,
-      songId: null
+      initial: true
     });
   }
 
   try {
     const saved = JSON.parse(localStorage.getItem("db_projector_state") || "null");
-    if (saved) applyProjectorState(saved);
+    if (saved && (!urlPin || saved.pin === urlPin)) applyProjectorState(saved, true);
   } catch {}
 
   if (projectorChannel) {
