@@ -1166,7 +1166,7 @@
         <div class="nav-group" id="topNav">
           <button type="button" onclick="chooseRole('lobby')">Lobby</button>
           <button type="button" class="primary" id="navHostBtn" onclick="startHost()">Host</button>
-          <button type="button" onclick="chooseRole('player')">Spieler</button>
+          <button type="button" onclick="chooseRole('player')">Spieler*in</button>
           <button type="button" id="bgmBtn" onclick="toggleLobbyMusic()">Titelmusik: An</button>
           <div class="lang-switch">
             <button type="button" id="navLangDe" class="lang-active" onclick="setLanguage('de')">DE</button>
@@ -1363,7 +1363,7 @@
           </div>
           <div id="playerStatus" class="status-note">Nicht verbunden.</div>
           <div id="playerBanner" class="banner"></div>
-          <div class="bingo-board-wrap"><div class="bingo-grid" id="playerGrid"></div></div>
+          <div class="bingo-board-wrap"><div class="zettel"><img src="/assets/zettel.webp" alt="" /><div id="zettelHead"></div><div class="bingo-grid" id="playerGrid"></div></div></div>
         </section>
       </div>
     </div>
@@ -1956,6 +1956,7 @@ function renderRoom(room, me) {
           : `Verbunden mit Raum ${room.pin}, warte auf Bingokarte…`;
       }
       if (gridEl) gridEl.innerHTML = "";
+      document.getElementById("zettelHead").textContent = "";
     } else {
       const playedSet = new Set(room.playedSongIds || []);
       const verifiedMarks = me.sheetSongs.filter((s, idx) => me.marks && me.marks[idx] && playedSet.has(s.id)).length;
@@ -1965,6 +1966,7 @@ function renderRoom(room, me) {
           ? `${me.name} · PIN ${room.pin} · Sheet #${me.sheetNum} · ${markedCount}/25 marked (${verifiedMarks} played)`
           : `${me.name} · PIN ${room.pin} · Sheet #${me.sheetNum} · ${markedCount}/25 markiert (${verifiedMarks} gespielt)`;
       }
+      document.getElementById("zettelHead").textContent = `${currentLang === "en" ? "Sheet" : "Zettel"} #${me.sheetNum} · ${me.name}`;
       if (pb) {
         if (room.gameOver) {
           pb.textContent = currentLang === "en" ? "The round has ended." : "Die Runde wurde beendet.";
@@ -2204,8 +2206,9 @@ function initProjectorModeIfNeeded() {
     <div id="projectorVignette"></div>
     <h1 id="projectorTitle">DISCO BINGO</h1>
     <div id="projectorJoinBox">
-      <img id="projectorQr" alt="QR Code" />
-      <div id="projectorPin">------</div>
+      <div class="pj-slot pj-qr"><img id="projectorQr" alt="QR Code" /></div>
+      <div class="pj-slot pj-pin"><span id="projectorPin">------</span></div>
+      <img class="pj-frame" src="/assets/reklame.webp" alt="" />
     </div>
     <div id="projectorBingoOverlay">
       <div id="projectorBingoText">BINGO!</div>
@@ -2281,10 +2284,19 @@ function initProjectorModeIfNeeded() {
 
   function triggerSongTransition() {
     clearTransitionTimers();
-    // pro Songwechsel abwechselnd wenden und asche, danach zurueck zur Grundstellung
-    showClip(nextClip);
-    nextClip = nextClip === "wenden" ? "asche" : "wenden";
-    transitionTimers.push(setTimeout(() => showClip("platte"), 2400));
+    showClip("wenden");
+    const clip = videos.wenden;
+    let done = false;
+    const toAsche = () => {
+      if (done) return;
+      done = true;
+      clearTransitionTimers();
+      clip.onended = null;
+      showClip("asche");
+    };
+    if (clip.tagName === "VIDEO") { clip.loop = false; clip.onended = toAsche; }
+    const ms = clip.duration > 0 ? clip.duration * 1000 + 300 : 4000;
+    transitionTimers.push(setTimeout(toAsche, ms));
   }
 
   function hideBingo() {
@@ -2476,7 +2488,7 @@ const I18N = {
     splashAudioNote: "Tippen für Titelmusik (falls Browser blockiert)",
     navLobby: "Lobby",
     navHost: "Host",
-    navPlayer: "Spieler",
+    navPlayer: "Spieler*in",
     bgmOn: "Titelmusik: An",
     bgmOff: "Titelmusik: Aus",
     bgmClick: "Titelmusik: Klick zum Start",
@@ -3003,11 +3015,11 @@ function goToStartScreen() {
   @media (max-width: 900px) { html body #hostStepStart .start-grid > .panel + .panel { border-left: 0 !important; border-top: 2px solid var(--ink) !important; } }
   /* Plattenkiste */
   html body #hostSongs.song-list { position: relative; background: transparent !important; overflow-x: hidden; padding: 12px 8px 45%; max-height: 72vh; }
-  html body #hostSongs .lp { display: block; position: relative; width: min(80%, 290px); margin: 0 auto; margin-bottom: calc(min(80%, 290px) * -.6); padding: 0; border: 0 !important; background: transparent !important; filter: drop-shadow(0 -4px 5px rgba(43,26,24,.35)); transition: transform .35s, margin .35s; }
+  html body #hostSongs .lp { display: block; position: relative; width: min(80%, 290px); margin: 0 auto; margin-bottom: calc(min(80%, 290px) * -.73); padding: 0; border: 0 !important; background: transparent !important; filter: drop-shadow(0 -4px 5px rgba(43,26,24,.35)); transition: transform .35s, margin .35s; }
   #hostSongs .lp img { position: absolute; top: 0; max-width: none; pointer-events: none; }
   #hostSongs .lp.played img { filter: saturate(.45) brightness(.9); }
   #hostSongs .lp:hover { transform: translateY(-8px); }
-  html body #hostSongs .lp.on { transform: translateX(8%) rotate(2deg); margin-top: 14px; margin-bottom: calc(min(80%, 290px) * -.4); }
+  html body #hostSongs .lp.on { transform: translateX(8%) rotate(2deg); margin-top: 14px; margin-bottom: calc(min(80%, 290px) * -.52); }
   .lp-label { position: absolute; display: flex; flex-direction: column; justify-content: center; padding: 0 3%; overflow: hidden; text-align: center; text-transform: none; line-height: 1.1; color: var(--ink); }
   .lp-label b { font-size: 11.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .lp-label i { font-size: 9.5px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3044,5 +3056,32 @@ function goToStartScreen() {
   // nach dem Laden der Schrift die Host-1-Beschriftungen neu einpassen
   document.fonts.load('700 16px "Denk One"').then(() => document.querySelectorAll("#hostStepSpotify .choice-label").forEach(l => { l.textContent = l.textContent; }));
 </script>
+<style>
+  /* alle Buttons wie PLAY */
+  html body button:not(.lp):not(.deck-play):not(.cell) { background: var(--plum) !important; color: #fff8ee !important; border: 2.5px solid var(--ink) !important; border-radius: 2px !important; box-shadow: 4px 4px 0 var(--ink) !important; }
+  html body button:not(.lp):not(.deck-play):not(.cell):active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink) !important; }
+  html body .lang-switch { border: 0; overflow: visible; gap: 6px; background: transparent; }
+  html body .lang-switch button:not(.lang-active) { opacity: .55; }
+  /* Überschriften wie der Splash-Titel */
+  html body .section-head h2 { background: var(--paper-card); border: 2.5px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); padding: 4px 14px !important; line-height: 1.15; margin: 0 6px 6px 0; }
+  /* Spieler-Zettel */
+  .zettel { position: relative; width: min(100%, 540px, 80dvh); aspect-ratio: 788 / 936; margin: 0 auto; flex-shrink: 0; container-type: inline-size; overflow: hidden; }
+  .zettel > img { position: absolute; top: 0; left: -4.7%; width: 109.64%; max-width: none; transform: translateY(-9.46%); pointer-events: none; }
+  #zettelHead { position: absolute; left: 14.3%; top: 7.8%; width: 71%; height: 11%; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: "Denk One", sans-serif; font-size: 5cqw; color: var(--ink); }
+  html body #playerView #playerGrid { position: absolute; left: 8.9%; top: 23.7%; width: 82.5% !important; height: 69.6%; max-width: none !important; aspect-ratio: auto; grid-template-rows: repeat(5, minmax(0, 1fr)) !important; gap: 0 !important; }
+  html body #playerView #playerGrid .cell { min-height: 0 !important; height: 100%; aspect-ratio: auto; background: transparent !important; border: 0 !important; padding: 2px; }
+  html body #playerView #playerGrid .cell.marked { background: rgba(83, 39, 75, .86) !important; }
+  #playerGrid .cell strong { font-size: 2.5cqw; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+  #playerGrid .cell span { font-size: 2.1cqw; max-width: 100%; }
+  html body #projectorTitle { color: #fff6ff !important; }
+  /* Beamer: QR und PIN im Reklame-Rahmen, oben links */
+  html body #projectorJoinBox { left: 2vw; top: 3vh; bottom: auto; display: block; height: min(44vh, 30vw); aspect-ratio: 3 / 4; }
+  .pj-frame { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .pj-slot { position: absolute; z-index: 2; background: #fff; border: 2px solid #374151; display: flex; align-items: center; justify-content: center; container-type: inline-size; }
+  .pj-qr { left: 26.9%; top: 32.8%; width: 45.6%; height: 34.4%; padding: 3%; }
+  .pj-pin { left: 28.1%; top: 71.2%; width: 44.4%; height: 7.9%; }
+  html body .pj-qr #projectorQr { width: 100%; height: 100%; }
+  html body .pj-pin #projectorPin { font-size: 17cqw; letter-spacing: .1em; color: #1f2937; text-shadow: none; }
+</style>
 </body>
 </html>
