@@ -72,6 +72,7 @@ function shuffleArray(arr) {
 function makeRoom(pin) {
   return {
     pin,
+    createdAt: Date.now(),
     hostToken: crypto.randomBytes(12).toString("hex"),
     locked: false,
     gameOver: false,
@@ -101,6 +102,7 @@ function scheduleSave() {
       for (const [pin, r] of rooms.entries()) {
         dump[pin] = {
           pin: r.pin,
+          createdAt: r.createdAt,
           hostToken: r.hostToken,
           locked: r.locked,
           gameOver: r.gameOver,
@@ -376,9 +378,82 @@ function applyImportedSongs(room, rawSongs, replaceAll = true) {
   return { ok: true };
 }
 
+// ---- Räume verfallen nach 2 Stunden ----
+const ROOM_TTL = 2 * 60 * 60 * 1000;
+function sweepRooms() {
+  let changed = false;
+  for (const [pin, room] of rooms) {
+    if (Date.now() - room.createdAt < ROOM_TTL) continue;
+    for (const c of room.clients) send(c.ws, { type: "ERROR", code: "ROOM_EXPIRED", message: "Der Raum ist nach 2 Stunden abgelaufen." });
+    room.clients.clear();
+    rooms.delete(pin);
+    changed = true;
+  }
+  if (changed) scheduleSave();
+}
+setInterval(sweepRooms, 60 * 1000);
+
+// ---- Spotify-Login (PKCE) ----
+const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID || "";
+const SPOTIFY_REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI || `http://127.0.0.1:${PORT}/spotify/callback`;
+const pendingLogins = new Map();
+
+function spotifyLoginUrl(pin) {
+  const state = crypto.randomBytes(16).toString("hex");
+  const verifier = crypto.randomBytes(48).toString("base64url");
+  pendingLogins.set(state, { pin, verifier });
+  setTimeout(() => pendingLogins.delete(state), 10 * 60 * 1000);
+  return "https://accounts.spotify.com/authorize?" + new URLSearchParams({
+    client_id: SPOTIFY_CLIENT_ID, response_type: "code", redirect_uri: SPOTIFY_REDIRECT_URI,
+    scope: "playlist-read-private playlist-read-collaborative", state,
+    code_challenge_method: "S256",
+    code_challenge: crypto.createHash("sha256").update(verifier).digest("base64url")
+  });
+}
+
+async function finishSpotifyLogin(query) {
+  const login = pendingLogins.get(query.get("state"));
+  const room = login && rooms.get(login.pin);
+  if (!room || !query.get("code")) return false;
+  pendingLogins.delete(query.get("state"));
+  const r = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    body: new URLSearchParams({ grant_type: "authorization_code", code: query.get("code"),
+      redirect_uri: SPOTIFY_REDIRECT_URI, client_id: SPOTIFY_CLIENT_ID, code_verifier: login.verifier })
+  });
+  if (!r.ok) return false;
+  room.spotifyToken = (await r.json()).access_token; // nur im Speicher, ca. 1 Stunde gültig
+  for (const c of room.clients) if (c.role === "host") send(c.ws, { type: "SPOTIFY_CONNECTED" });
+  return true;
+}
+
+async function fetchPrivatePlaylist(url, token) {
+  const m = url.match(/playlist\/([a-zA-Z0-9]+)/);
+  if (!m) return null;
+  const songs = [];
+  for (let offset = 0; offset < 100; offset += 50) {
+    const r = await fetch(`https://api.spotify.com/v1/playlists/${m[1]}/items?limit=50&offset=${offset}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) { console.warn("Spotify items", r.status); return null; }
+    const data = await r.json();
+    for (const e of data.items || []) {
+      const t = e.item || e.track;
+      if (t?.name) songs.push({ title: t.name, artist: (t.artists || []).map(a => a.name).join(", "), spotifyUri: t.uri });
+    }
+    if (!data.next) break;
+  }
+  return songs.length ? songs : null;
+}
+
 const server = http.createServer(async (req, res) => {
   const parsed = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const urlPath = parsed.pathname;
+
+  if (urlPath === "/spotify/callback") {
+    const ok = await finishSpotifyLogin(parsed.searchParams).catch(() => false);
+    res.writeHead(ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(ok ? "<p>Spotify verbunden. Du kannst das Fenster schließen.</p><script>window.close()</script>" : "<p>Spotify-Login fehlgeschlagen.</p>");
+    return;
+  }
 
   if (urlPath === "/api/spotify-playlist" && req.method === "GET") {
     try {
@@ -401,6 +476,7 @@ const server = http.createServer(async (req, res) => {
       ".png": "image/png",
       ".jpg": "image/jpeg",
       ".jpeg": "image/jpeg",
+      ".mp4": "video/mp4",
       ".webp": "image/webp",
       ".gif": "image/gif",
       ".svg": "image/svg+xml"
@@ -417,8 +493,20 @@ const server = http.createServer(async (req, res) => {
         if (match) filePath = path.join(dir, match);
       }
       if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-        res.writeHead(200, { "Content-Type": mimeMap[ext] || "application/octet-stream", "Cache-Control": "public, max-age=86400" });
-        fs.createReadStream(filePath).pipe(res);
+        // Range-Anfragen: Videos können stückweise laden (wichtig für Safari und TVs)
+        const size = fs.statSync(filePath).size;
+        const headers = { "Content-Type": mimeMap[ext] || "application/octet-stream", "Cache-Control": "public, max-age=86400", "Accept-Ranges": "bytes" };
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+        let start = 0, end = size - 1;
+        if (range && (range[1] || range[2])) {
+          if (range[1]) { start = Number(range[1]); if (range[2]) end = Math.min(Number(range[2]), end); }
+          else start = Math.max(size - Number(range[2]), 0);
+          if (start > end) { res.writeHead(416, { "Content-Range": `bytes */${size}` }); res.end(); return; }
+          headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+        }
+        headers["Content-Length"] = end - start + 1;
+        res.writeHead(headers["Content-Range"] ? 206 : 200, headers);
+        fs.createReadStream(filePath, { start, end }).pipe(res);
         return;
       }
     }
@@ -507,6 +595,13 @@ wss.on("connection", (ws) => {
   ws.on("message", async (raw) => {
     let msg;
     try { msg = JSON.parse(String(raw)); } catch { return; }
+
+    sweepRooms();
+    // Wechselt ein Gerät den Raum, hängt es nicht mehr am alten
+    if (["HOST_CREATE", "HOST_REJOIN", "PLAYER_JOIN"].includes(msg.type) && boundRoom) {
+      boundRoom.clients.delete(boundClient);
+      boundRoom = null; boundClient = null;
+    }
 
     if (msg.type === "HOST_CREATE") {
       const pin = generatePin();
@@ -598,6 +693,30 @@ wss.on("connection", (ws) => {
     if (!boundRoom || !boundClient) return;
 
     if (boundClient.role === "host") {
+      if (msg.type === "HOST_COUNTDOWN" || msg.type === "HOST_COUNTDOWN_STOP") {
+        const out = msg.type === "HOST_COUNTDOWN" ? { type: "COUNTDOWN", seconds: 10 } : { type: "COUNTDOWN_STOP" };
+        for (const c of boundRoom.clients) if (c.role === "player") send(c.ws, out);
+        return;
+      }
+
+      if (msg.type === "HOST_SPOTIFY_LOGIN") {
+        if (!SPOTIFY_CLIENT_ID) send(ws, { type: "ERROR", message: "Spotify ist auf dem Server noch nicht eingerichtet." });
+        else send(ws, { type: "SPOTIFY_AUTH", url: spotifyLoginUrl(boundRoom.pin) });
+        return;
+      }
+
+      if (msg.type === "HOST_SPOTIFY_PLAYLISTS") {
+        try {
+          const r = await fetch("https://api.spotify.com/v1/me/playlists?limit=50", { headers: { Authorization: `Bearer ${boundRoom.spotifyToken}` } });
+          if (!r.ok) throw new Error(`Spotify-Fehler ${r.status}`);
+          const lists = ((await r.json()).items || []).filter(Boolean).map(p => ({ id: p.id, name: p.name }));
+          send(ws, { type: "SPOTIFY_PLAYLISTS", lists });
+        } catch (err) {
+          send(ws, { type: "ERROR", message: err.message });
+        }
+        return;
+      }
+
       if (msg.type === "HOST_SYNC_SPOTIFY") {
         const url = String(msg.url || "").trim();
         boundRoom.spotifyUrl = url;
@@ -607,7 +726,7 @@ wss.on("connection", (ws) => {
           return;
         }
         try {
-          const songs = await fetchSpotifyPlaylistSongs(url);
+          const songs = (boundRoom.spotifyToken && await fetchPrivatePlaylist(url, boundRoom.spotifyToken)) || await fetchSpotifyPlaylistSongs(url);
           const applied = applyImportedSongs(boundRoom, songs, true);
           if (!applied.ok) {
             send(ws, { type: "SPOTIFY_SYNCED", ok: false, error: applied.error });
