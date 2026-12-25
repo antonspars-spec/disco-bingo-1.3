@@ -1337,6 +1337,7 @@
               <button type="button" onclick="setHostPage('promo')">Party-Promo - QR &amp; PIN</button>
             </div>
             <div class="btn-row">
+              <button type="button" onclick="openProjectorTab()">Beamer / TV</button>
               <button type="button" class="primary" onclick="hostEndRound()">Runde beenden</button>
               <button type="button" onclick="hostResetRound()">Reset</button>
               <button type="button" onclick="startHost(true)">Neuer Raum</button>
@@ -1347,7 +1348,10 @@
         <section id="playerView" class="section-box hidden">
           <div class="section-head">
             <h2>Spieler-Karte</h2>
-            <span class="section-tag">Selbst markieren</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="playerStartBtn" onclick="goToStartScreen()">Startseite</button>
+              <span class="section-tag">Selbst markieren</span>
+            </div>
           </div>
           <div class="join-row">
             <div><label>Game-PIN</label><input id="joinPinInput" type="text" placeholder="z. B. 482910" /></div>
@@ -1398,11 +1402,11 @@ titleMusicAudio.preload = "auto";
 titleMusicAudio.loop = true;
 titleMusicAudio.volume = 0.65;
 
-const bingoAudio = new Audio("/audio/the_winning_hand.mp3");
+const bingoAudio = new Audio("/audio/winning_hand.mp3");
 bingoAudio.preload = "auto";
 bingoAudio.loop = false;
 bingoAudio.volume = 0.9;
-bingoAudio.addEventListener('error', () => { console.warn('the_winning_hand.mp3 fehlt in public/audio/'); });
+bingoAudio.addEventListener('error', () => { console.warn('winning_hand.mp3 fehlt in public/audio/'); });
 
 let lobbyMusicEnabled = true;
 let wasHostAudioPlayingBeforeBingo = false;
@@ -1433,11 +1437,13 @@ function updatePromoSchedule() {
   if (t) t.textContent = `Datum: ${dateStr}  |  Uhrzeit: ${timeStr} Uhr`;
 }
 
-window.addEventListener("DOMContentLoaded", () => {
-  updateVisibility();
-  updatePromoSchedule();
-  startTitleMusic();
-});
+if (new URLSearchParams(location.search).get("projector") !== "1") {
+  window.addEventListener("DOMContentLoaded", () => {
+    updateVisibility();
+    updatePromoSchedule();
+    startTitleMusic();
+  });
+}
 ["pointerdown", "keydown", "touchstart"].forEach(evt => {
   window.addEventListener(evt, () => {
     if (lobbyMusicEnabled && !songPlayedOnce && titleMusicAudio.paused) startTitleMusic();
@@ -1759,6 +1765,7 @@ async function hostPlayAndToggle(songId) {
   songPlayedOnce = true;
   stopTitleMusic();
   sendWs({ type: "HOST_TOGGLE_SONG", songId });
+  if (latestRoom) broadcastToProjector({ ...latestRoom, currentSongId: songId }, { songChanged: true });
   const song = latestRoom?.songs?.find(s => s.id === songId);
   if (!song) return;
   const audio = document.getElementById("hostAudioPlayer");
@@ -1876,6 +1883,7 @@ function renderRoom(room, me) {
     if (room.gameOver) { hb.textContent = "Runde beendet: " + room.bingoOrder.map((b, i) => `#${i+1} ${b.name}`).join(" · "); hb.classList.add("show"); }
     else hb.classList.remove("show");
     renderHostSongs();
+    broadcastToProjector(room);
     document.getElementById("hostPlayers").innerHTML = room.players.length
       ? room.players.map(p => `<div class="player-row"><div><strong>${esc(p.name)}</strong> · #${p.sheetNum} · ${p.marksCount}/25</div><div>${p.bingo ? `<span class="bingo-pill">#${p.bingoOrderNum}</span>` : ""}</div></div>`).join("")
       : `<div style="color:#5b4b6b;">Noch keine Spieler.</div>`;
@@ -1921,6 +1929,301 @@ function renderRoom(room, me) {
 function esc(str) {
   return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
 }
+
+const projectorChannel = ("BroadcastChannel" in window) ? new BroadcastChannel("disco_bingo_projector") : null;
+let projectorWindow = null;
+let projectorSeq = 0;
+
+function buildProjectorPayload(room, extra = {}) {
+  const pin = room?.pin || hostPin || "------";
+  const joinUrl = `${location.origin}${location.pathname}?pin=${pin}`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=2&data=${encodeURIComponent(joinUrl)}`;
+  const curSong = (room && Array.isArray(room.songs)) ? room.songs.find(s => s.id === room.currentSongId) : null;
+  return {
+    seq: ++projectorSeq,
+    pin,
+    joinUrl,
+    qrUrl,
+    songId: room?.currentSongId ?? null,
+    songTitle: curSong ? `${curSong.title} — ${curSong.artist}` : "",
+    bingoActive: Boolean(room?.gameOver || (room?.lastEvent && (room.lastEvent.kind === "BINGO" || room.lastEvent.kind === "GAME_OVER"))),
+    lastEvent: room?.lastEvent || null,
+    ts: Date.now(),
+    ...extra
+  };
+}
+
+function broadcastToProjector(room, extra = {}) {
+  const payload = buildProjectorPayload(room, extra);
+  try { localStorage.setItem("db_projector_state", JSON.stringify(payload)); } catch {}
+  if (projectorChannel) {
+    try { projectorChannel.postMessage({ type: "PROJECTOR_STATE", payload }); } catch {}
+  }
+}
+
+function openProjectorTab() {
+  const pin = latestRoom?.pin || hostPin || "";
+  const url = `${location.origin}${location.pathname}?projector=1${pin ? `&pin=${encodeURIComponent(pin)}` : ""}`;
+  if (latestRoom) broadcastToProjector(latestRoom, { songChanged: false });
+  projectorWindow = window.open(url, "_blank", "noopener");
+}
+
+function initProjectorModeIfNeeded() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("projector") !== "1") return false;
+
+  document.title = "Disco Bingo — Beamer / TV";
+  const splash = document.getElementById("splashScreen");
+  if (splash) splash.style.display = "none";
+  const shell = document.querySelector(".shell");
+  if (shell) shell.style.display = "none";
+  const overlay = document.getElementById("overlay");
+  if (overlay) overlay.style.display = "none";
+
+  const style = document.createElement("style");
+  style.textContent = `
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      overflow: hidden !important;
+      background: #090312 !important;
+    }
+    #projectorStage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #090312;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4vh 4vw;
+      box-sizing: border-box;
+    }
+    #projectorGif {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+    #projectorVignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(9,3,18,0.12) 0%, rgba(9,3,18,0.68) 100%);
+      z-index: 2;
+      pointer-events: none;
+    }
+    #projectorTitle {
+      position: relative;
+      z-index: 3;
+      margin: 0;
+      font-family: "Monoton", "Rambros", sans-serif !important;
+      font-size: clamp(44px, 8.5vw, 118px);
+      line-height: 1;
+      letter-spacing: 0.08em;
+      color: #fff6ff;
+      text-shadow:
+        0 0 10px #ff2df5,
+        0 0 24px #ff2df5,
+        0 0 50px #b517ff,
+        0 0 90px #7209b7;
+      text-align: center;
+    }
+    #projectorJoinBox {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding: 24px 34px;
+      border-radius: 20px;
+      background: rgba(16, 6, 30, 0.72);
+      border: 2px solid rgba(255, 80, 250, 0.65);
+      box-shadow: 0 0 38px rgba(217, 70, 239, 0.45);
+      backdrop-filter: blur(6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #projectorJoinBox.hidden-bingo {
+      opacity: 0;
+      transform: scale(0.92);
+      pointer-events: none;
+      position: absolute;
+    }
+    #projectorQr {
+      width: min(26vw, 26vh, 260px);
+      height: min(26vw, 26vh, 260px);
+      object-fit: contain;
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 12px;
+    }
+    #projectorPin {
+      font-family: "Denk One", sans-serif !important;
+      font-size: clamp(32px, 5vw, 68px);
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: #fff6ff;
+      text-shadow: 0 0 16px #ff2df5, 0 0 34px #b517ff;
+    }
+    #projectorBingoOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: rgba(18, 4, 38, 0.55);
+      animation: bingoPulse 0.85s ease-in-out infinite alternate;
+    }
+    #projectorBingoOverlay.show {
+      display: flex;
+    }
+    #projectorBingoText {
+      font-family: "Monoton", "Rambros", sans-serif !important;
+      font-size: clamp(64px, 14vw, 180px);
+      color: #fff;
+      text-shadow: 0 0 18px #ff2df5, 0 0 48px #ff2df5, 0 0 100px #00f5d4;
+      transform: rotate(-4deg);
+    }
+    #projectorBingoSub {
+      font-family: "Denk One", sans-serif !important;
+      font-size: clamp(24px, 4vw, 52px);
+      color: #fff8ee;
+      text-shadow: 0 0 20px #000;
+    }
+    @keyframes bingoPulse {
+      from { transform: scale(0.98); }
+      to { transform: scale(1.04); }
+    }
+  `;
+  document.head.appendChild(style);
+
+  const stage = document.createElement("div");
+  stage.id = "projectorStage";
+  stage.innerHTML = `
+    <img id="projectorGif" src="/assets/platte.gif" alt="Platte" />
+    <div id="projectorVignette"></div>
+    <h1 id="projectorTitle">DISCO BINGO</h1>
+    <div id="projectorJoinBox">
+      <img id="projectorQr" alt="QR Code" />
+      <div id="projectorPin">------</div>
+    </div>
+    <div id="projectorBingoOverlay">
+      <div id="projectorBingoText">BINGO!</div>
+      <div id="projectorBingoSub"></div>
+    </div>
+  `;
+  document.body.appendChild(stage);
+
+  const gifEl = document.getElementById("projectorGif");
+  const qrEl = document.getElementById("projectorQr");
+  const pinEl = document.getElementById("projectorPin");
+  const joinBox = document.getElementById("projectorJoinBox");
+  const bingoOverlay = document.getElementById("projectorBingoOverlay");
+  const bingoSub = document.getElementById("projectorBingoSub");
+
+  let lastSongId = null;
+  let transitionTimers = [];
+  let bingoHideTimer = null;
+
+  function clearTransitionTimers() {
+    transitionTimers.forEach(id => clearTimeout(id));
+    transitionTimers = [];
+  }
+
+  function triggerSongTransition() {
+    clearTransitionTimers();
+    gifEl.src = "/assets/wenden.gif?t=" + Date.now();
+    const t1 = setTimeout(() => {
+      gifEl.src = "/assets/asche.gif?t=" + Date.now();
+    }, 1800);
+    const t2 = setTimeout(() => {
+      gifEl.src = "/assets/platte.gif?t=" + Date.now();
+    }, 4600);
+    transitionTimers.push(t1, t2);
+  }
+
+  function applyProjectorState(payload) {
+    if (!payload) return;
+    if (payload.pin) pinEl.textContent = payload.pin;
+    if (payload.qrUrl && qrEl.src !== payload.qrUrl) qrEl.src = payload.qrUrl;
+
+    if (payload.songId !== null && payload.songId !== undefined && payload.songId !== lastSongId) {
+      const hadPreviousSong = lastSongId !== null;
+      lastSongId = payload.songId;
+      if (hadPreviousSong || payload.songChanged) {
+        triggerSongTransition();
+      }
+    }
+
+    const ev = payload.lastEvent;
+    const isBingoEvent = Boolean(payload.bingoActive || (ev && (ev.kind === "BINGO" || ev.kind === "GAME_OVER")));
+    if (isBingoEvent) {
+      joinBox.classList.add("hidden-bingo");
+      bingoSub.textContent = ev && ev.playerName ? `${ev.playerName} (Sheet #${ev.sheetNum || ""})` : "BINGO!";
+      bingoOverlay.classList.add("show");
+      if (bingoHideTimer) clearTimeout(bingoHideTimer);
+      bingoHideTimer = setTimeout(() => {
+        bingoOverlay.classList.remove("show");
+        joinBox.classList.remove("hidden-bingo");
+      }, 9000);
+    } else if (ev && ev.kind === "END_ROUND") {
+      lastSongId = null;
+      clearTransitionTimers();
+      gifEl.src = "/assets/platte.gif";
+      bingoOverlay.classList.remove("show");
+      joinBox.classList.remove("hidden-bingo");
+    } else if (!bingoOverlay.classList.contains("show")) {
+      joinBox.classList.remove("hidden-bingo");
+    }
+  }
+
+  const urlPin = params.get("pin");
+  if (urlPin) {
+    const joinUrl = `${location.origin}${location.pathname}?pin=${encodeURIComponent(urlPin)}`;
+    applyProjectorState({
+      pin: urlPin,
+      joinUrl,
+      qrUrl: `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=2&data=${encodeURIComponent(joinUrl)}`,
+      songId: null
+    });
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem("db_projector_state") || "null");
+    if (saved) applyProjectorState(saved);
+  } catch {}
+
+  if (projectorChannel) {
+    projectorChannel.onmessage = (event) => {
+      if (event.data && event.data.type === "PROJECTOR_STATE") {
+        applyProjectorState(event.data.payload);
+      }
+    };
+  }
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === "db_projector_state" && event.newValue) {
+      try { applyProjectorState(JSON.parse(event.newValue)); } catch {}
+    }
+  });
+
+  return true;
+}
+
+if (initProjectorModeIfNeeded()) {
+  throw new Error("__PROJECTOR_MODE__");
+}
+
 </script>
 
 <script>
@@ -2183,6 +2486,7 @@ function applyTranslations() {
   if (sFootBtns[5]) sFootBtns[5].textContent = t("btnNewRoom");
 
   // Player View
+  setText("#playerStartBtn", currentLang === "en" ? "Home" : "Startseite");
   setText("#playerView .section-head h2", t("playerTitle"));
   setText("#playerView .section-tag", t("playerTag"));
   const pLabels = document.querySelectorAll("#playerView .join-row label");
@@ -2206,6 +2510,134 @@ function setLanguage(lang) {
 }
 
 window.addEventListener("DOMContentLoaded", () => applyTranslations());
+
+let savedScrollY = 0;
+let savedPlayerBoxScrollTop = 0;
+let musicWasPlayingBeforeHide = false;
+let hostAudioWasPlayingBeforeHide = false;
+let bingoAudioWasPlayingBeforeHide = false;
+
+function saveMobileScrollState() {
+  savedScrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+  const pView = document.getElementById("playerView");
+  if (pView) savedPlayerBoxScrollTop = pView.scrollTop || 0;
+  try {
+    sessionStorage.setItem("db_scroll_y", String(savedScrollY));
+    sessionStorage.setItem("db_player_scroll_top", String(savedPlayerBoxScrollTop));
+  } catch {}
+}
+
+function restoreMobileScrollState() {
+  let y = savedScrollY;
+  let boxTop = savedPlayerBoxScrollTop;
+  try {
+    const sy = Number(sessionStorage.getItem("db_scroll_y") || "0");
+    const sb = Number(sessionStorage.getItem("db_player_scroll_top") || "0");
+    if (sy > y) y = sy;
+    if (sb > boxTop) boxTop = sb;
+  } catch {}
+  const applyPos = () => {
+    if (y > 0) window.scrollTo(0, y);
+    const pView = document.getElementById("playerView");
+    if (pView && boxTop > 0) pView.scrollTop = boxTop;
+  };
+  applyPos();
+  requestAnimationFrame(applyPos);
+  setTimeout(applyPos, 80);
+  setTimeout(applyPos, 250);
+}
+
+function pauseAllAudioOnLeave() {
+  try {
+    musicWasPlayingBeforeHide = !titleMusicAudio.paused;
+    if (musicWasPlayingBeforeHide) titleMusicAudio.pause();
+  } catch {}
+  try {
+    const ha = document.getElementById("hostAudioPlayer");
+    hostAudioWasPlayingBeforeHide = !!(ha && !ha.paused);
+    if (hostAudioWasPlayingBeforeHide) ha.pause();
+  } catch {}
+  try {
+    bingoAudioWasPlayingBeforeHide = !bingoAudio.paused;
+    if (bingoAudioWasPlayingBeforeHide) bingoAudio.pause();
+  } catch {}
+}
+
+function resumeAudioOnReturn() {
+  if (musicWasPlayingBeforeHide && lobbyMusicEnabled && !songPlayedOnce) {
+    startTitleMusic();
+  }
+  if (hostAudioWasPlayingBeforeHide) {
+    const ha = document.getElementById("hostAudioPlayer");
+    if (ha) ha.play().catch(() => {});
+  }
+  if (bingoAudioWasPlayingBeforeHide) {
+    bingoAudio.play().catch(() => {});
+  }
+}
+
+window.addEventListener("scroll", () => {
+  savedScrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+  try { sessionStorage.setItem("db_scroll_y", String(savedScrollY)); } catch {}
+}, { passive: true });
+
+document.addEventListener("DOMContentLoaded", () => {
+  const pView = document.getElementById("playerView");
+  if (pView) {
+    pView.addEventListener("scroll", () => {
+      savedPlayerBoxScrollTop = pView.scrollTop || 0;
+      try { sessionStorage.setItem("db_player_scroll_top", String(savedPlayerBoxScrollTop)); } catch {}
+    }, { passive: true });
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    saveMobileScrollState();
+    pauseAllAudioOnLeave();
+  } else {
+    restoreMobileScrollState();
+    resumeAudioOnReturn();
+  }
+});
+
+window.addEventListener("pagehide", () => {
+  saveMobileScrollState();
+  pauseAllAudioOnLeave();
+});
+
+window.addEventListener("blur", () => {
+  saveMobileScrollState();
+  pauseAllAudioOnLeave();
+});
+
+window.addEventListener("pageshow", () => {
+  restoreMobileScrollState();
+});
+
+window.addEventListener("focus", () => {
+  restoreMobileScrollState();
+});
+
+function goToStartScreen() {
+  stopTitleMusic();
+  try {
+    const ha = document.getElementById("hostAudioPlayer");
+    if (ha) { ha.pause(); ha.currentTime = 0; }
+  } catch {}
+  try { bingoAudio.pause(); bingoAudio.currentTime = 0; } catch {}
+  roundStarted = false;
+  songPlayedOnce = false;
+  role = "lobby";
+  updateVisibility();
+  const splash = document.getElementById("splashScreen");
+  if (splash) {
+    splash.classList.remove("hidden");
+    splash.style.display = "flex";
+  }
+  window.scrollTo(0, 0);
+}
+
 </script>
 
 </body>
