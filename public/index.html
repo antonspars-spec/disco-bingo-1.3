@@ -938,25 +938,26 @@
   }
 
 
-
-  /* === Clean Promo Frame: reklame.webp scaled to match QR & PIN slots (no 30% oversize) === */
+  /* === Guarantee reklame.webp renders behind QR & PIN === */
   #hostStepPromo .promo-poster {
     position: relative !important;
-    display: block !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     width: auto !important;
-    height: min(60dvh, 500px) !important;
+    height: min(62dvh, 520px) !important;
     aspect-ratio: 3 / 4 !important;
     max-width: 100% !important;
-    transform: none !important;
   }
   #hostStepPromo .promo-frame-img {
     position: relative !important;
     z-index: 1 !important;
     width: 100% !important;
     height: 100% !important;
-    object-fit: fill !important;
-    transform: none !important;
+    object-fit: contain !important;
     display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
   }
   #hostStepPromo .promo-qr-slot {
     position: absolute !important;
@@ -971,7 +972,6 @@
     align-items: center !important;
     justify-content: center !important;
     padding: 3% !important;
-    transform: none !important;
   }
   #hostStepPromo .promo-qr-slot img {
     width: 100% !important;
@@ -996,93 +996,78 @@
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    transform: none !important;
   }
 
 
-  /* === Mittig zentrierte Promo-Bühne (reklame.webp, QR & PIN) === */
-  #hostStepPromo.section-box {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    overflow: hidden !important;
-  }
-  #hostStepPromo .section-head {
-    width: 100%;
-  }
-  #hostStepPromo .promo-center-wrap {
+  /* Promo QR & PIN mit reklame.webp als Overlay */
+  #hostStepPromo .promo-wrap {
     flex: 1 1 auto;
     min-height: 0;
-    width: 100%;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
-    margin: 0 auto !important;
+    width: min(100%, 560px);
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     gap: 8px;
   }
-  #hostStepPromo .promo-poster {
-    position: relative !important;
-    margin: 0 auto !important;
-    height: min(60dvh, 500px) !important;
-    aspect-ratio: 3 / 4 !important;
-    max-width: 100% !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    transform: none !important;
-  }
-  #hostStepPromo .promo-frame-img {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: fill !important;
-    display: block !important;
-    margin: 0 auto !important;
+  #hostStepPromo .promo-frame {
+    position: relative;
+    height: min(60dvh, 520px);
+    aspect-ratio: 3 / 4;
+    max-width: 100%;
   }
   #hostStepPromo .promo-qr-slot {
-    position: absolute !important;
-    left: 50% !important;
-    top: 32.8% !important;
-    transform: translateX(-50%) !important;
-    width: 45.6% !important;
-    height: 34.4% !important;
-    background: #ffffff !important;
-    border: 2px solid #374151 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    padding: 3% !important;
-    z-index: 3 !important;
+    position: absolute;
+    left: 26.9%;
+    top: 32.8%;
+    width: 45.6%;
+    height: 34.4%;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3%;
+  }
+  #hostStepPromo .promo-qr-slot img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
   }
   #hostStepPromo .promo-pin-slot {
-    position: absolute !important;
-    left: 50% !important;
-    top: 71.2% !important;
-    transform: translateX(-50%) !important;
-    width: 44.4% !important;
-    height: 7.9% !important;
-    background: #ffffff !important;
-    border: 2px solid #374151 !important;
-    color: #1f2937 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    text-align: center !important;
-    z-index: 4 !important;
-  }
-  #hostStepPromo .promo-bottom-bar {
-    width: 100%;
-    max-width: 640px;
-    margin: 0 auto;
-    display: flex !important;
-    flex-wrap: wrap;
+    position: absolute;
+    left: 28.1%;
+    top: 71.2%;
+    width: 44.4%;
+    height: 7.9%;
+    z-index: 1;
+    display: flex;
     align-items: center;
-    justify-content: center !important;
+    justify-content: center;
+    color: #374151;
+    font-weight: 700;
+    font-size: clamp(18px, 3.2vw, 32px);
+    letter-spacing: 0.16em;
     text-align: center;
-    gap: 10px;
   }
-  #hostStepPromo .wizard-footer {
+  #hostStepPromo .promo-frame img.reklame-overlay {
+    position: relative;
+    z-index: 2;
     width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    pointer-events: none;
+  }
+  #hostStepPromo .promo-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    font-size: 12px;
+    color: #374151;
+    text-align: center;
   }
 
 </style></style>
@@ -1207,17 +1192,21 @@
             <h2>Party-Promo - QR &amp; PIN</h2>
             <span id="promoScheduleHeader" class="section-tag"></span>
           </div>
-          <div class="marquee-poster">
-            <div class="marquee-title">Party-Promo - QR &amp; PIN</div>
-            <div id="promoScheduleText" class="marquee-meta"></div>
-            <div class="promo-pin-slot" id="promoPin">------</div>
-            <div class="promo-qr-slot" id="promoQrWrap"></div>
-            <div id="promoJoinUrl" style="font-size:12px;word-break:break-all;max-width:340px;color:#374151;"></div>
-            <button type="button" class="primary" style="padding:12px 28px;font-size:15px;border-color:#fde68a;" onclick="enterPartyPlayerPage()">Party starten</button>
+          <div class="promo-wrap">
+            <div class="promo-frame">
+              <div class="promo-qr-slot" id="promoQrWrap"></div>
+              <div class="promo-pin-slot" id="promoPin">------</div>
+              <img src="/assets/reklame.webp" alt="Reklame Rahmen" class="reklame-overlay" />
+            </div>
+            <div class="promo-meta">
+              <span id="promoScheduleText"></span>
+              <span id="promoJoinUrl" style="word-break:break-all;"></span>
+            </div>
           </div>
-          <div class="wizard-footer">
-            <button type="button" onclick="setHostPage('runde')">← Runde</button>
+          <div class="wizard-footer" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <button type="button" onclick="setHostPage('runde')">← Zurück</button>
             <span class="credit">Titelmusik läuft bis zum ersten Song</span>
+            <button type="button" class="primary" onclick="enterPartyPlayerPage()">Party starten</button>
           </div>
         </section>
 
