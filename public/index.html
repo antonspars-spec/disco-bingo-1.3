@@ -2835,5 +2835,63 @@ function goToStartScreen() {
 
 </script>
 
+<!-- Disco Bingo: Änderungen. Komplett direkt vor </body> in die index.html einfügen. -->
+<style>
+  /* Außen eine dicke Linie, innen keine Rahmen */
+  html body .poster-frame { border: 6px solid var(--ink) !important; padding: 0 !important; }
+  html body .poster-inner,
+  html body .section-box,
+  html body .panel,
+  html body .crate-mixer-box,
+  html body .pin-strip,
+  html body .metrics,
+  html body .metric,
+  html body .song-list { border: 0 !important; box-shadow: none !important; }
+  html body header.masthead,
+  html body .section-head,
+  html body .wizard-footer { border: 0 !important; }
+
+  /* Sound-Button */
+  html body #bgmBtn { font-size: 0 !important; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px !important; }
+  #bgmBtn::before { content: ""; width: 34px; height: 34px; background: url("/assets/box_laut.webp") center / contain no-repeat; }
+  #bgmBtn.stumm::before { background-image: url("/assets/box_stumm.webp"); }
+  #bgmBtn::after { content: "Sound"; font-size: 12px; }
+
+  /* Überschrift zentriert */
+  #lobbyView .section-head { display: grid; grid-template-columns: 1fr auto 1fr; }
+  #lobbyView .section-head h2 { grid-column: 2; text-align: center; }
+  #lobbyView .section-tag { grid-column: 3; justify-self: end; }
+
+  /* Tanzboden (60 % transparent) und Schatten */
+  #lobbyView .choice-col { position: relative; isolation: isolate; }
+  #lobbyView .choice-col::before {
+    content: ""; position: absolute; z-index: -1; left: -10%; width: 120%; top: 75px; height: 140px;
+    background: url("/assets/discoboden.webp") center / contain no-repeat; opacity: 0.4;
+  }
+  #lobbyView .choice-col img { filter: drop-shadow(0 6px 6px rgba(43, 26, 24, 0.3)); }
+
+  /* Buttons, die wie Buttons aussehen */
+  html body #lobbyView .choice-card {
+    position: relative; margin-bottom: 6px;
+    background: var(--plum) !important; color: #fff8ee !important;
+    border: 2px solid var(--ink) !important; border-radius: 14px;
+    box-shadow: 0 6px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s;
+  }
+  html body #lobbyView .choice-card:hover { filter: brightness(1.15); }
+  html body #lobbyView .choice-card:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink); }
+</style>
+<script>
+  // Boxen-Bild passend zum Sound-Zustand
+  (() => {
+    const btn = document.getElementById("bgmBtn");
+    if (!btn) return; // Beamer-Tab hat keinen Button
+    const update = () => {
+      btn.classList.toggle("stumm", !lobbyMusicEnabled);
+      btn.setAttribute("aria-label", lobbyMusicEnabled ? "Sound an" : "Sound aus");
+    };
+    new MutationObserver(update).observe(btn, { childList: true });
+    update();
+  })();
+</script>
 </body>
 </html>
