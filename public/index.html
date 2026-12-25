@@ -398,30 +398,401 @@
   .popup h2 { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: 56px; color: var(--plum); margin: 0; }
   .hidden { display: none !important; }
 
-  /* Benutzerdefiniertes Typografie-CSS (Denk One & Monoton) */
-  /* Alles Standardmäßig in "Denk One" – ausdrücklich NICHT dick */
-  body, p, input, select, .song-artist, .meta-text {
-    font-family: "Denk One", sans-serif;
-    font-weight: 400;
+
+  /* === Screenshot-Aligned Vintage Poster & Responsive Layout === */
+  :root {
+    --bg: #efe5d3;
+    --bg-2: #e5d6bc;
+    --card: #f7f0e2;
+    --paper-card: #fbf6ec;
+    --ink: #2b1a18;
+    --ink-plum: #2b1a18;
+    --plum: #53274b;
+    --plum-deep: #2b1a18;
+    --neon: #c89b6e;
+    --gold: #e7d4b5;
   }
 
-  /* Überschriften & Logo in "Monoton" */
-  h1, h2, h3, .brand-title {
-    font-family: "Monoton", sans-serif;
-    font-weight: 400; /* Monoton wirkt von sich aus stark und dekorativ */
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg) !important;
+    color: var(--ink) !important;
+    font-family: "Denk One", "Space Grotesk", sans-serif !important;
+    font-weight: 400 !important;
+    overflow: hidden;
+  }
+
+  .shell {
+    padding: 8px;
+    max-width: 1240px;
+  }
+  .poster-frame {
+    border: 2.5px solid var(--ink);
+    background: var(--card);
+    padding: 5px;
+    box-shadow: 0 6px 20px rgba(43, 26, 24, 0.14);
+  }
+  .poster-inner {
+    border: 1.5px solid var(--ink);
+    background: var(--paper-card);
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  header.masthead {
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 6px;
+    gap: 8px;
+  }
+  .brand-tilt, .brand-title, h1 {
+    font-family: "Monoton", "Rambros", sans-serif !important;
+    font-weight: 400 !important;
+    font-size: clamp(24px, 3.6vw, 40px);
+    line-height: 1.05;
     letter-spacing: 0.04em;
-    color: var(--ink-plum);
+    color: var(--ink) !important;
+    transform: none !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .section-head h2, h2, h3 {
+    font-family: "Monoton", "Denk One", sans-serif !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.04em;
+    color: var(--ink) !important;
+    transform: none !important;
+  }
+  .credit, .section-tag, label {
+    font-family: "Denk One", sans-serif !important;
+    font-weight: 700 !important;
+    color: var(--ink) !important;
+    letter-spacing: 0.08em;
   }
 
-  /* Elemente, die ausdrücklich DICK bleiben sollen (Buttons, Songtitel, Labels) */
-  button, .btn, strong, b, .song-title, .stat-value {
-    font-family: "Denk One", sans-serif;
-    font-weight: 700;
-    font-synthesis: weight; /* Browser erzeugt echtes Faux-Bold */
-    /* Optional, falls es dir noch etwas dünn wirkt: */
-    /* -webkit-text-stroke: 0.35px currentColor; */
+  p, input, select, textarea, .song-artist, .meta-text, .status-note {
+    font-family: "Denk One", sans-serif !important;
+    font-weight: 400 !important;
+    color: var(--ink);
   }
-</style>
+  button, .btn, strong, b, .song-title, .stat-value, .pin-code, .metric .v {
+    font-family: "Denk One", sans-serif !important;
+    font-weight: 700 !important;
+    font-synthesis: weight;
+  }
+
+  button, .btn {
+    border: 1.8px solid var(--ink) !important;
+    background: var(--paper-card) !important;
+    color: var(--ink) !important;
+    border-radius: 2px;
+    padding: 7px 12px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  button.primary, .btn-primary, button.active-track {
+    background: var(--plum) !important;
+    color: #fff8ee !important;
+    border-color: var(--ink) !important;
+  }
+  button:disabled { opacity: 0.45; }
+
+  input, select, textarea {
+    background: #fffdf8 !important;
+    color: var(--ink) !important;
+    border: 1.5px solid var(--ink) !important;
+    border-radius: 2px;
+  }
+
+  .section-box {
+    background: var(--paper-card) !important;
+    border: 1.8px solid var(--ink) !important;
+    padding: 10px 12px !important;
+    gap: 8px !important;
+    overflow-y: auto;
+  }
+
+  /* Splash screen in matching vintage palette */
+  #splashScreen {
+    background: radial-gradient(circle at 50% 35%, rgba(83, 39, 75, 0.14), transparent 60%),
+                linear-gradient(160deg, var(--bg), var(--bg-2)) !important;
+  }
+  .splash-title {
+    font-family: "Monoton", sans-serif !important;
+    font-weight: 400 !important;
+    color: var(--ink) !important;
+    background: var(--paper-card) !important;
+    border: 2.5px solid var(--ink) !important;
+    box-shadow: 6px 6px 0 var(--ink) !important;
+    transform: none !important;
+  }
+  .play-btn {
+    font-family: "Denk One", sans-serif !important;
+    font-weight: 700 !important;
+    background: var(--plum) !important;
+    color: #fff8ee !important;
+    border: 2.5px solid var(--ink) !important;
+    box-shadow: 5px 5px 0 var(--ink) !important;
+    transform: none !important;
+  }
+
+  /* Step 1: Spotify input + centered parallel action buttons */
+  .playlist-actions-row {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+    margin: 2px 0;
+  }
+  .playlist-action-btn {
+    flex: 1 1 0;
+    max-width: 300px;
+    min-height: 62px;
+    padding: 10px 16px !important;
+    font-size: 14px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .playlist-action-btn img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+
+  /* Step 2: Runde & Pool compact no-scroll */
+  .crate-mixer-box {
+    margin: 2px auto !important;
+    padding: 10px 14px !important;
+    border: 2px solid var(--ink) !important;
+    background: #fffdf8 !important;
+    box-shadow: 4px 4px 0 var(--ink) !important;
+    gap: 8px !important;
+  }
+  .crate-mixer-box img {
+    width: clamp(96px, 18vh, 148px) !important;
+    height: clamp(96px, 18vh, 148px) !important;
+  }
+
+  /* Party-Promo: reklame.webp with transparent QR square & PIN box */
+  #hostStepPromo.section-box {
+    overflow: hidden !important;
+  }
+  .promo-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .promo-poster {
+    position: relative;
+    height: min(58dvh, 470px);
+    aspect-ratio: 3 / 4;
+    max-width: 100%;
+  }
+  .promo-poster img.promo-frame-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    pointer-events: none;
+  }
+  .promo-qr-slot {
+    position: absolute;
+    left: 26.9%;
+    top: 32.8%;
+    width: 45.6%;
+    height: 34.4%;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+  }
+  .promo-qr-slot img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #fffdf8;
+    padding: 4px;
+  }
+  .promo-pin-slot {
+    position: absolute;
+    left: 28.1%;
+    top: 71.2%;
+    width: 44.4%;
+    height: 7.9%;
+    background: transparent;
+    color: var(--ink);
+    font-family: "Denk One", sans-serif !important;
+    font-weight: 700 !important;
+    font-size: clamp(18px, 3vw, 30px);
+    letter-spacing: 0.14em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Start grid (3-col on desktop, stacked cleanly on mobile) */
+  .start-grid {
+    grid-template-columns: 310px 1fr 240px;
+    gap: 10px;
+  }
+  .panel {
+    border: 1.8px solid var(--ink) !important;
+    background: var(--paper-card) !important;
+    padding: 10px !important;
+    gap: 8px !important;
+  }
+  .pin-strip, .metric, .song-list {
+    border-color: var(--ink) !important;
+    background: #fffdf8 !important;
+  }
+  .song-row.played {
+    background: #efe3f3 !important;
+  }
+
+  .wizard-footer {
+    border-top: 1.8px solid var(--ink);
+    padding-top: 8px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 900px) {
+    html, body {
+      overflow: auto !important;
+      height: auto !important;
+    }
+    .shell { padding: 4px; }
+    .poster-inner { padding: 7px; gap: 6px; }
+    .start-grid { grid-template-columns: 1fr; }
+    .playlist-actions-row { flex-direction: column; align-items: stretch; }
+    .playlist-action-btn { max-width: none; min-height: 50px; }
+    .promo-poster { height: min(48dvh, 360px); }
+    .row-3 { grid-template-columns: 1fr; gap: 6px; }
+  }
+
+
+  /* === Final Promo Layout (reklame.webp centerpiece + QR & PIN in cutouts) === */
+  #hostStepPromo.section-box {
+    overflow: hidden !important;
+  }
+  .promo-layout {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(210px, 300px);
+    align-items: center;
+    justify-items: center;
+    gap: 16px;
+    padding: 4px 8px;
+  }
+  .promo-poster {
+    position: relative;
+    height: min(64dvh, 540px);
+    aspect-ratio: 3 / 4;
+    max-width: 100%;
+    flex-shrink: 1;
+  }
+  .promo-poster img.promo-frame-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    pointer-events: none;
+  }
+  .promo-qr-slot {
+    position: absolute;
+    left: 26.9%;
+    top: 32.8%;
+    width: 45.6%;
+    height: 34.4%;
+    background: transparent !important;
+    border: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3%;
+    overflow: hidden;
+  }
+  .promo-qr-slot img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain;
+    background: transparent !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+  }
+  .promo-pin-slot {
+    position: absolute;
+    left: 28.1%;
+    top: 71.2%;
+    width: 44.4%;
+    height: 7.9%;
+    background: transparent !important;
+    border: 0 !important;
+    color: var(--ink) !important;
+    font-family: "Denk One", sans-serif !important;
+    font-weight: 700 !important;
+    font-size: clamp(16px, 2.8vw, 28px);
+    letter-spacing: 0.16em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    overflow: hidden;
+  }
+  .promo-side {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+  }
+  .promo-meta-card {
+    border: 1.8px solid var(--ink);
+    background: #fffdf8;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .promo-start-btn {
+    padding: 13px 18px !important;
+    font-size: 15px !important;
+    width: 100%;
+  }
+  @media (max-width: 820px) {
+    .promo-layout {
+      grid-template-columns: 1fr;
+      gap: 8px;
+      padding: 2px;
+    }
+    .promo-poster {
+      height: min(46dvh, 360px);
+    }
+    .promo-meta-card {
+      padding: 8px 10px;
+      gap: 4px;
+    }
+    .promo-start-btn {
+      padding: 10px 14px !important;
+      font-size: 14px !important;
+    }
+  }
+
+</style></style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Denk+One&family=Monoton&display=swap" />
 </head>
 <body>
@@ -480,7 +851,7 @@
             <span class="section-tag">Automatischer Import</span>
           </div>
           <label for="spotifyUrlInput">Öffentliche Spotify-Playlist (Link)</label>
-          <div class="row" style="gap:8px;align-items:center;"></div>
+          <div class="row" style="gap:8px;align-items:center;"><input id="spotifyUrl" type="url" placeholder="https://open.spotify.com/playlist/..." oninput="onSpotifyInputChange()" style="flex:1;min-width:0;" /></div>
           <div class="playlist-actions-row">
             <button type="button" id="spotifyLoadBtn" class="playlist-action-btn" onclick="loadSpotifyPlaylist()">
               <img src="/assets/koffer.webp" alt="Koffer" />
@@ -490,7 +861,6 @@
               <img src="/assets/resident.webp" alt="Resident DJ" />
               <span>Resident DJ anfragen</span>
             </button>
-          </div>
           </div>
           <div id="spotifyPrivateAlert" class="alert-warn hidden">
             Playlist konnte nicht direkt ausgelesen werden (Spotify-Limit/CORS). Nutze <strong>Resident DJ anfragen</strong> oder versuche es erneut.
@@ -837,7 +1207,7 @@ function setSpotifyProgress(pct, text) {
 }
 
 function onSpotifyInputChange() {
-  const url = document.getElementById("spotifyUrlInput").value.trim();
+  const url = (document.getElementById("spotifyUrl") || document.getElementById("spotifyUrlInput")).value.trim();
   if (url !== spotifyLoadedUrl) {
     spotifyReady = false;
     document.getElementById("spotifyNextBtn").disabled = true;
@@ -858,7 +1228,7 @@ function syncSpotifyBackground(url) {
 }
 
 async function loadSpotifyPlaylist() {
-  const url = document.getElementById("spotifyUrlInput").value.trim();
+  const url = (document.getElementById("spotifyUrl") || document.getElementById("spotifyUrlInput")).value.trim();
   const alertEl = document.getElementById("spotifyPrivateAlert");
   const statusEl = document.getElementById("spotifyStatus");
   const nextBtn = document.getElementById("spotifyNextBtn");
