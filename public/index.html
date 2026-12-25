@@ -1338,9 +1338,8 @@
             </div>
           </div>
           <div class="wizard-footer">
-            <button type="button" class="beige" onclick="hostBack()">← Zurück</button>
             <div class="btn-row">
-              <button type="button" onclick="setHostPage('promo')">← Zurück</button>
+              <button type="button" class="beige" onclick="hostBack()">← Zurück</button>
               <button type="button" onclick="setHostPage('runde')">Runde</button>
               <button type="button" onclick="setHostPage('promo')">Party-Promo - QR &amp; PIN</button>
             </div>
@@ -3241,6 +3240,11 @@ function goToStartScreen() {
   html body #hostStepPromo .promo-pin-slot { color: #1f2937 !important; font-size: clamp(16px, 3.6dvh, 30px) !important; letter-spacing: .1em; }
   @media (min-width: 900px) { html body #hostStepPromo .promo-frame { height: min(50.6dvh, 506px) !important; } }
   html body #hostStepPromo { overflow-y: auto; }
+  /* Kleine Beschriftung unter Home- und Sound-Symbol */
+  html body #topNav > button.haus, html body #topNav > button#bgmBtn { display: inline-flex !important; flex-direction: column; align-items: center; gap: 2px; }
+  html body #topNav > button.haus::after { content: "Home"; font-size: 11px; line-height: 1; color: var(--ink); }
+  html body #topNav > button#bgmBtn::after { content: "Sound an" !important; font-size: 11px; line-height: 1; color: var(--ink); }
+  html body #topNav > button#bgmBtn.stumm::after { content: "Sound aus" !important; }
 </style>
 <script>
   (() => {
