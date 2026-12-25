@@ -233,88 +233,37 @@
     100% { transform: translateY(-50%) rotate(360deg); }
   }
 
-  .marquee-poster {
-    margin: auto;
-    width: min(100%, 480px);
-    background: #14091f;
-    color: #fff;
-    padding: 18px 22px 22px;
-    border: 3px solid #111;
-    outline: 3px dashed #fde68a;
-    outline-offset: -9px;
-    box-shadow: 0 0 0 3px #111, 0 0 34px rgba(232,121,249,0.45);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    text-align: center;
-  }
-  .marquee-title {
-    font-family: 'Rambros', 'Space Grotesk', sans-serif;
-    font-size: 32px;
-    line-height: 1.05;
-    color: #fef08a;
-    text-shadow: 0 0 14px rgba(254,240,138,0.65);
-  }
-  .marquee-meta {
-    font-size: 12px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #f5d0fe;
-    font-weight: 700;
-  }
-  .promo-qr {
-    width: 200px;
-    height: 200px;
-    border: 3px solid #111;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #fff;
-  }
-  .promo-pin {
-    font-family: 'Rambros', 'Space Grotesk', sans-serif;
-    font-size: 46px;
-    color: #fff;
-    line-height: 1;
-    letter-spacing: 0.12em;
-    background: #240538;
-    border: 2px solid #fde68a;
-    padding: 6px 18px;
-  }
-
-  /* Party-Promo: reklame.png als echtes <img> mit transparenten Slots */
+  /* Party-Promo - QR & PIN: reklame.png mit Quadrat (QR) und Rechteck (PIN) */
   #hostStepPromo.section-box {
     gap: 6px;
     padding: 10px 12px;
     overflow: hidden;
   }
-  .reklame-stage {
+  .promo-stage {
     flex: 1;
     min-height: 0;
-    margin: 0 auto;
-    width: min(100%, 420px);
+    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 6px;
   }
-  .reklame-board {
+  .promo-poster {
     position: relative;
-    height: min(56dvh, 450px);
+    height: min(62dvh, 500px);
     aspect-ratio: 3 / 4;
     max-width: 100%;
     flex-shrink: 1;
   }
-  .reklame-bg-img {
+  .promo-poster img.promo-frame-img {
     width: 100%;
     height: 100%;
     object-fit: contain;
     display: block;
     pointer-events: none;
   }
-  .reklame-qr-slot {
+  .promo-qr-slot {
     position: absolute;
     left: 26.9%;
     top: 32.8%;
@@ -327,13 +276,13 @@
     padding: 4px;
     overflow: hidden;
   }
-  .reklame-qr-slot img {
+  .promo-qr-slot img {
     width: 100%;
     height: 100%;
     object-fit: contain;
     display: block;
   }
-  .reklame-pin-slot {
+  .promo-pin-slot {
     position: absolute;
     left: 28.1%;
     top: 71.2%;
@@ -351,16 +300,43 @@
     text-align: center;
     overflow: hidden;
   }
-  .reklame-meta-row {
-    width: 100%;
+  .promo-footer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border-top: 1.5px solid var(--plum-deep);
+    padding-top: 8px;
+    margin-top: auto;
+    flex-shrink: 0;
+  }
+
+  .playlist-actions-row {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    font-size: 11px;
-    color: var(--plum-deep);
-    font-weight: 700;
+    gap: 12px;
+    width: 100%;
+    margin-top: 4px;
+  }
+  .playlist-action-btn {
+    flex: 1 1 220px;
+    max-width: 280px;
+    min-height: 58px;
+    padding: 12px 18px !important;
+    font-size: 14px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+  }
+  .playlist-action-btn img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    border-radius: 6px;
     flex-shrink: 0;
   }
 
@@ -421,12 +397,37 @@
   .popup { border: 3px solid var(--plum-deep); background: var(--card); padding: 28px 36px; text-align: center; transform: rotate(-2deg); box-shadow: 8px 8px 0 var(--neon); display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .popup h2 { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: 56px; color: var(--plum); margin: 0; }
   .hidden { display: none !important; }
+
+  /* Benutzerdefiniertes Typografie-CSS (Denk One & Monoton) */
+  /* Alles Standardmäßig in "Denk One" – ausdrücklich NICHT dick */
+  body, p, input, select, .song-artist, .meta-text {
+    font-family: "Denk One", sans-serif;
+    font-weight: 400;
+  }
+
+  /* Überschriften & Logo in "Monoton" */
+  h1, h2, h3, .brand-title {
+    font-family: "Monoton", sans-serif;
+    font-weight: 400; /* Monoton wirkt von sich aus stark und dekorativ */
+    letter-spacing: 0.04em;
+    color: var(--ink-plum);
+  }
+
+  /* Elemente, die ausdrücklich DICK bleiben sollen (Buttons, Songtitel, Labels) */
+  button, .btn, strong, b, .song-title, .stat-value {
+    font-family: "Denk One", sans-serif;
+    font-weight: 700;
+    font-synthesis: weight; /* Browser erzeugt echtes Faux-Bold */
+    /* Optional, falls es dir noch etwas dünn wirkt: */
+    /* -webkit-text-stroke: 0.35px currentColor; */
+  }
 </style>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Denk+One&family=Monoton&display=swap" />
 </head>
 <body>
 
 <div id="splashScreen" onclick="if (lobbyMusicEnabled && !songPlayedOnce && titleMusicAudio.paused) startTitleMusic();">
-  <img src="/assets/kugl.png" alt="Discokugel" class="splash-kugel" />
+  <img src="/assets/kugl.webp" alt="Discokugel" class="splash-kugel" />
   <div class="splash-title">Disco Bingo</div>
   <button type="button" class="play-btn" onclick="event.stopPropagation(); enterFromSplash();">PLAY</button>
   <div id="splashAudioNote" style="color:#f5d0fe;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Tippen für Titelmusik (falls Browser blockiert)</div>
@@ -458,13 +459,13 @@
             <p style="margin:0;font-weight:600;">Entscheide dich, ob du den Raum hostest oder als Spieler mit PIN einsteigst.</p>
             <div class="choice-grid">
               <div class="choice-col">
-                <img src="/assets/dj.png" alt="DJ mit Schallplatte" />
+                <img src="/assets/dj.webp" alt="DJ mit Schallplatte" />
                 <button type="button" class="choice-card" onclick="chooseDjMode()">
                   <span class="choice-label">Icke bin der DJ</span>
                 </button>
               </div>
               <div class="choice-col">
-                <img src="/assets/schwoofen.png" alt="Discotänzer beim Schwoofen" />
+                <img src="/assets/schwoofen.webp" alt="Discotänzer beim Schwoofen" />
                 <button type="button" class="choice-card" onclick="chooseSchwoofMode()">
                   <span class="choice-label">Ick schwoofe nur</span>
                 </button>
@@ -479,13 +480,17 @@
             <span class="section-tag">Automatischer Import</span>
           </div>
           <label for="spotifyUrlInput">Öffentliche Spotify-Playlist (Link)</label>
-          <div class="btn-row">
-            <input id="spotifyUrlInput" type="url" placeholder="https://open.spotify.com/playlist/..." oninput="onSpotifyInputChange()" />
-            <button type="button" id="spotifyLoadBtn" onclick="loadSpotifyPlaylist()">Playlist laden</button>
-            <button type="button" id="residentDjBtn" onclick="useResidentDjPlaylist()" style="display:inline-flex;align-items:center;gap:8px;">
-              <img src="/assets/resident.png" alt="Resident DJ" style="width:28px;height:28px;object-fit:contain;border-radius:4px;" />
+          <div class="row" style="gap:8px;align-items:center;"></div>
+          <div class="playlist-actions-row">
+            <button type="button" id="spotifyLoadBtn" class="playlist-action-btn" onclick="loadSpotifyPlaylist()">
+              <img src="/assets/koffer.webp" alt="Koffer" />
+              <span>Playlist laden</span>
+            </button>
+            <button type="button" id="residentDjBtn" class="playlist-action-btn" onclick="useResidentDjPlaylist()">
+              <img src="/assets/resident.webp" alt="Resident DJ" />
               <span>Resident DJ anfragen</span>
             </button>
+          </div>
           </div>
           <div id="spotifyPrivateAlert" class="alert-warn hidden">
             Playlist konnte nicht direkt ausgelesen werden (Spotify-Limit/CORS). Nutze <strong>Resident DJ anfragen</strong> oder versuche es erneut.
@@ -495,7 +500,7 @@
               <div id="spotifyLoaderText" class="status-note">Lade Playlist…</div>
               <div class="progress-track">
                 <div id="spotifyProgressBar" class="progress-fill">
-                  <img src="/assets/kugl.png" alt="Drehende Discokugel" class="progress-kugel" />
+                  <img src="/assets/kugl.webp" alt="Drehende Discokugel" class="progress-kugel" />
                 </div>
               </div>
             </div>
@@ -522,7 +527,7 @@
             <div><label>Dauer (Min)</label><input id="durationInput" type="number" min="15" max="240" value="60" /></div>
           </div>
           <div class="crate-mixer-box">
-            <img src="/assets/suchen.png" alt="Mann durchsucht einen Plattenkoffer" />
+            <img src="/assets/suchen.webp" alt="Mann durchsucht einen Plattenkoffer" />
             <button type="button" class="primary" onclick="hostRollPool()">Plattenkoffer mischen</button>
           </div>
           <div id="rundeStatus" class="status-note" style="text-align:center;"></div>
@@ -542,8 +547,8 @@
           <div class="marquee-poster">
             <div class="marquee-title">Party-Promo - QR &amp; PIN</div>
             <div id="promoScheduleText" class="marquee-meta"></div>
-            <div class="promo-pin" id="promoPin">------</div>
-            <div class="promo-qr" id="promoQrWrap"></div>
+            <div class="promo-pin-slot" id="promoPin">------</div>
+            <div class="promo-qr-slot" id="promoQrWrap"></div>
             <div id="promoJoinUrl" style="font-size:12px;word-break:break-all;max-width:340px;color:#f5d0fe;"></div>
             <button type="button" class="primary" style="padding:12px 28px;font-size:15px;border-color:#fde68a;" onclick="enterPartyPlayerPage()">Party starten</button>
           </div>
