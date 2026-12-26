@@ -1215,8 +1215,9 @@
   <div id="miniPlayer">
     <button type="button" id="mpPlay" aria-label="Play" onclick="mpToggle(true)"><img src="/assets/play1.webp" alt=""></button>
     <button type="button" id="mpPause" aria-label="Pause" onclick="mpToggle(false)"><img src="/assets/pause.webp" alt=""></button>
+    <button type="button" id="mpNext" aria-label="Nächster Song" title="Nächster Song" onclick="mpNext()"><svg viewBox="0 0 44 44" width="40" height="40" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#e7d4b5" stroke="#2b1a18" stroke-width="2.5"/><path d="M13 13l11 9-11 9zM22 13l11 9-11 9zM31 13h3v18h-3z" fill="#53274b"/></svg></button>
     <img id="mpCover" src="/assets/vinyl.webp" alt="">
-    <div class="mp-info"><span>Disco Bingo</span><b id="mpTitle">Play drücken</b></div>
+    <div class="mp-info"><span>Vorhören</span><b id="mpTitle">Play drücken</b></div>
     <div class="mp-bar"><i id="mpFill"></i><input id="mpSeek" type="range" min="0" max="1000" value="0" aria-label="Position"></div>
     <span id="mpTime">00:00</span>
   </div>
@@ -3819,6 +3820,34 @@ html body #projectorJoinBox .pj-qr{left:27.5%;width:45.6%;top:32.8%;height:34.4%
 addEventListener("pointerdown", () => { scratchFx.muted = true; scratchFx.play().then(() => { scratchFx.pause(); scratchFx.currentTime = 0; scratchFx.muted = false; }).catch(() => { scratchFx.muted = false; }); }, { once: true });
 // Spotify-Embed spielt: Titelmusik aus
 addEventListener("message", e => { if (e.origin === "https://open.spotify.com" && e.data?.type === "playback_update" && e.data.payload?.isPaused === false) { titleHeld = true; stopTitleMusic(); } });
+</script>
+<style>
+#mpCover,#miniPlayer #mpCover{display:block!important;flex:none;width:48px;height:48px;object-fit:cover;border:2px solid #2b1a18;border-radius:4px}
+#miniPlayer #mpNext{flex:none;display:flex}
+html body #splashScreen #splashSound,html body #splashScreen #splashSound span{color:#000!important}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){
+ html body #hostStepSpotify #spotifyPlaylists{flex:none!important;max-height:38dvh;overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+ html body #hostStepSpotify .wizard-footer #spotifyLoader{order:-1;flex:1 0 100%!important;max-width:380px!important;margin:0 auto!important;display:flex;flex-direction:row!important;align-items:center;justify-content:center;gap:8px}
+ #noseLoader{--w:min(280px,68vw)}
+ html body #miniPlayer{padding:0 18px!important;gap:6px}
+ html body #miniPlayer button img{width:36px;height:36px!important}
+ #miniPlayer #mpNext svg{width:36px;height:36px}
+ #mpCover,#miniPlayer #mpCover{width:40px;height:40px}
+}
+</style>
+<script>
+function mpNext() { mpIndex++; mpToggle(true); }
+// Splash: Sound-Button deckungsgleich mit dem der Kopfzeile (wie auf Host-1)
+function placeSplashSound() {
+  const y = document.getElementById("bgmBtn").getBoundingClientRect(), x = document.querySelector(".brand-tilt").getBoundingClientRect();
+  const b = document.getElementById("splashSound");
+  const s = document.getElementById("splashScreen");
+  if (b.parentElement !== s) s.appendChild(b);
+  b.style.position = "fixed"; b.style.right = "auto";
+  b.style.left = Math.max(10, x.left) + "px"; b.style.top = (y.height ? y.top + scrollY : 14) + "px";
+}
+placeSplashSound();
+addEventListener("resize", placeSplashSound); addEventListener("load", placeSplashSound);
 </script>
 </body>
 </html>
