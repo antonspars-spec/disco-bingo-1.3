@@ -1195,6 +1195,7 @@
         <section id="hostStepSpotify" class="section-box hidden">
   <div class="h1-left"><div class="choice-col"><img src="/assets/koffer.webp" alt="" /><button type="button" id="spotifyLoadBtn" class="choice-card" onclick="loadSpotifyPlaylist()"><span class="choice-label">Eigene Playlist laden</span></button></div></div>
   <div class="h1-mid">
+    <div class="h1-kugel" aria-hidden="true"><img src="/assets/kugl.webp" alt=""></div>
     <div class="h1-box">
       <div class="section-head"><h2 class="who-today-heading">Plattenkoffer Packen</h2></div>
       <div class="h1-connect"><button type="button" class="primary" onclick="connectSpotify()"><i class="sp-logo" aria-hidden="true"></i><span>Mit Spotify verknüpfen</span></button></div>
@@ -1224,10 +1225,9 @@
             <div id="spotifyLoader" class="loading-card hidden">
             <div style="flex:1;">
               <div id="spotifyLoaderText" class="status-note">Lade Playlist…</div>
-              <div class="progress-track">
-                <div id="spotifyProgressBar" class="progress-fill">
-                  <img src="/assets/kugl.webp" alt="Drehende Discokugel" class="progress-kugel" />
-                </div>
+              <div class="nl" id="noseLoader">
+                <div class="nl-line"><img src="/assets/line.webp" alt=""></div>
+                <img class="nl-nose" src="/assets/nase.webp" alt="">
               </div>
             </div>
             <div id="spotifyPct" style="font-weight:700;font-size:13px;">0%</div>
@@ -1241,7 +1241,7 @@
 
         <section id="hostStepRunde" class="section-box hidden">
           <div class="section-head">
-            <h2>Schritt 2 · Runde &amp; Pool</h2>
+            <h2 class="who-today-heading">Runde einstellen</h2>
             <span class="section-tag">Vorbereitung</span>
           </div>
           <div class="row-3">
@@ -1249,9 +1249,12 @@
             <div><label>Playlist-Größe</label><input id="poolSizeInput" type="number" min="25" max="100" value="70" /></div>
             <div><label>Dauer (Min)</label><input id="durationInput" type="number" min="15" max="240" value="60" /></div>
           </div>
+          <div class="runde-stage">
           <div class="crate-mixer-box">
             <img src="/assets/suchen.webp" alt="Mann durchsucht einen Plattenkoffer" />
             <button type="button" class="choice-card" onclick="hostRollPool()"><span class="choice-label">Plattenkoffer mischen</span></button>
+          </div>
+            <div id="sleevePile" aria-hidden="true"></div>
           </div>
           <div id="rundeStatus" class="status-note" style="text-align:center;"></div>
           <div class="wizard-footer">
@@ -1264,7 +1267,7 @@
 
         <section id="hostStepPromo" class="section-box hidden">
           <div class="section-head">
-            <h2>Party Promo</h2>
+            <h2 class="who-today-heading">Party Promo</h2>
             <span id="promoScheduleHeader" class="section-tag"></span>
           </div>
           <div class="promo-wrap">
@@ -1287,7 +1290,7 @@
 
         <section id="hostStepStart" class="section-box hidden">
           <div class="section-head">
-            <div style="display:flex;align-items:baseline;gap:14px;"><h2>Start</h2><div class="pin-code" id="hostPin">------</div></div>
+            <div style="display:flex;align-items:baseline;gap:14px;"><h2 class="who-today-heading">PIN:</h2><div class="pin-code" id="hostPin">------</div></div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <button type="button" id="hostProjectBtn" onclick="openProjectorTab()" title="Auf Beamer / Zweitbildschirm in neuem Tab projizieren"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><rect x="2" y="7" width="14" height="10" rx="2"/><circle cx="7" cy="12" r="2"/><polygon points="16,10 22,7 22,17 16,14"/><line x1="6" y1="20" x2="12" y2="20"/><line x1="9" y1="17" x2="9" y2="20"/></svg>Beamer / TV</button>
               <button type="button" id="autoPlayBtn" onclick="toggleAutoPlay()">Auto-Play starten</button>
@@ -1653,13 +1656,28 @@ function startHost(forceNew = false) {
   else { pendingHostCreate = true; if (!sendWs({ type: "HOST_CREATE" })) connectWs(); }
 }
 
+let loadAnim = null, loadDone = false;
+function paintLoader(pct) {
+  document.getElementById("noseLoader").style.setProperty("--p", pct / 100);
+  document.getElementById("spotifyPct").textContent = `${Math.floor(pct)}%`;
+}
 function setSpotifyProgress(pct, text) {
-  const loader = document.getElementById("spotifyLoader");
-  loader.classList.remove("hidden");
-  document.getElementById("spotifyProgressBar").style.width = `${pct}%`;
-  document.getElementById("spotifyPct").textContent = `${pct}%`;
-  document.getElementById("spotifyLoaderText").textContent =
-    pct >= 100 ? "Eeene roochen..." : pct >= 50 ? "Mische fertig machen..." : pct >= 20 ? "Eeene kleene ziehn..." : text;
+  document.getElementById("spotifyLoader").classList.remove("hidden");
+  const label = document.getElementById("spotifyLoaderText");
+  if (pct <= 0) { cancelAnimationFrame(loadAnim); loadAnim = null; paintLoader(0); label.textContent = text; return; }
+  loadDone = pct >= 100;
+  if (loadAnim) return;
+  const t0 = performance.now();
+  const step = now => {
+    let p = Math.min(100, (now - t0) / 60);
+    if (!loadDone) p = Math.min(p, 95);
+    paintLoader(p);
+    label.textContent = p >= 100 ? "Eeene roochen..." : p >= 50 ? "Mische fertig machen..." : p >= 20 ? "Eeene kleene ziehn..." : "Lade Playlist…";
+    document.getElementById("spotifyNextBtn").disabled = p < 100 || !spotifyReady;
+    loadAnim = p < 100 ? requestAnimationFrame(step) : null;
+  };
+  paintLoader(0);
+  loadAnim = requestAnimationFrame(step);
 }
 
 function onSpotifyInputChange() {
@@ -1732,13 +1750,14 @@ function useResidentDjPlaylist() {
 }
 
 function goHostStepRunde() {
-  if (!spotifyReady) return;
+  if (!spotifyReady || loadAnim) return;
   setHostPage("runde");
 }
 
 function hostRollPool() {
   sendWs({ type: "HOST_ROLL_POOL", poolSize: Number(document.getElementById("poolSizeInput").value) || 70 });
   document.getElementById("rundeStatus").textContent = "Plattenkoffer neu gemischt.";
+  scatterSleeves();
 }
 
 function renderQrInto(container, joinUrl, size) {
@@ -1853,7 +1872,7 @@ function stopSpotify() {
 async function playSpotify(song, hint) {
   stopSpotify();
   const dur = song.durationMs || 180000;
-  const start = Math.floor(Math.max(0, Math.min(dur * (0.3 + Math.random() * 0.3), dur - 30000)));
+  const start = Math.floor(Math.max(0, Math.min(dur * (0.3 + Math.random() * 0.3), dur - clipSeconds() * 1000)));
   const token = await new Promise(res => { spTokenCb = res; sendWs({ type: "HOST_SPOTIFY_TOKEN" }); });
   const r = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${spDevice}`, {
     method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -1862,11 +1881,16 @@ async function playSpotify(song, hint) {
   if (!r.ok) { hint.textContent = `Spotify-Fehler ${r.status}`; return; }
   spPlaying = song.id;
   document.getElementById("deck")?.classList.add("laeuft");
-  hint.textContent = `Spotify (30 s): ${song.title} — ${song.artist}`;
+  hint.textContent = `Spotify (${clipSeconds()} s): ${song.title} — ${song.artist}`;
   spTimers = [
-    setTimeout(() => projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin }), 27000),
-    setTimeout(stopSpotify, 30000)
+    setTimeout(() => projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin }), (clipSeconds() - 3) * 1000),
+    setTimeout(stopSpotify, clipSeconds() * 1000)
   ];
+}
+
+function clipSeconds() {
+  const min = latestRoom?.duration || 60, songs = latestRoom?.poolSize || 70;
+  return Math.max(50, Math.min(90, Math.round(min * 60 / songs)));
 }
 
 function armOneMinuteStop(audio, hint) {
@@ -1875,9 +1899,9 @@ function armOneMinuteStop(audio, hint) {
     if (audio && !audio.paused) {
       audio.pause();
       activeAudioSongId = null;
-      if (hint) hint.textContent = "30 Sekunden erreicht — Song pausiert.";
+      if (hint) hint.textContent = `${clipSeconds()} Sekunden erreicht — Song pausiert.`;
     }
-  }, 30000);
+  }, clipSeconds() * 1000);
 }
 
 async function hostPlayAndToggle(songId) {
@@ -1915,10 +1939,11 @@ async function hostPlayAndToggle(songId) {
     if (role !== "host" || hostPage !== "start" || crateId !== songId) return;
     if (data.previewUrl) {
       audio.src = data.previewUrl;
+      audio.loop = true;
       activeAudioSongId = songId;
       await audio.play();
       armOneMinuteStop(audio, hint);
-      hint.textContent = `Preview (30 s): ${song.title} — ${song.artist}`;
+      hint.textContent = `Preview (${clipSeconds()} s, wiederholt): ${song.title} — ${song.artist}`;
     } else hint.textContent = "Keine Preview gefunden.";
   } catch { hint.textContent = "Audio-Preview nicht verfügbar."; }
 }
@@ -2626,7 +2651,7 @@ const I18N = {
     spotifyAlertInvalid: "Bitte gib einen gültigen <strong>öffentlichen Spotify-Playlist-Link</strong> ein oder nutze <strong>Resident DJ anfragen</strong>.",
     spotifyStatusDefault: "",
     btnStep1Next: "Weiter → Runde einstellen",
-    step2Title: "Schritt 2 · Runde & Pool",
+    step2Title: "Runde einstellen",
     step2Tag: "Vorbereitung",
     lblSheets: "Sheets",
     lblPoolSize: "Playlist-Größe",
@@ -2638,7 +2663,7 @@ const I18N = {
     btnBack: "← Zurück",
     promoMusicHint: "Titelmusik läuft bis zum ersten Song",
     btnStartParty: "Party starten",
-    startTitle: "Start",
+    startTitle: "PIN:",
     startTag: "Live-Runde",
     lblGamePin: "Game-PIN",
     lblPlayers: "Spieler",
@@ -2704,7 +2729,7 @@ const I18N = {
     spotifyAlertInvalid: "Please enter a valid <strong>public Spotify playlist link</strong> or use <strong>Ask Resident DJ</strong>.",
     spotifyStatusDefault: "",
     btnStep1Next: "Next → Set up round",
-    step2Title: "Step 2 · Round & Pool",
+    step2Title: "Set up round",
     step2Tag: "Setup",
     lblSheets: "Sheets",
     lblPoolSize: "Playlist Size",
@@ -2716,7 +2741,7 @@ const I18N = {
     btnBack: "← Back",
     promoMusicHint: "Theme music plays until the first song",
     btnStartParty: "Start Party",
-    startTitle: "Start",
+    startTitle: "PIN:",
     startTag: "Live Round",
     lblGamePin: "Game PIN",
     lblPlayers: "Players",
@@ -3623,5 +3648,52 @@ html body #miniPlayer{background:none!important;border:0!important;border-image:
 #miniPlayer #mpPause img{transform:scale(1.15)}
 html body .mp-bar{background:url("/assets/zeitleiste.webp") 50.6% 50.5%/108.4% 548.6% no-repeat}
 </style>
+<style>
+html body #hostStepRunde .section-head h2,html body #hostStepPromo .section-head h2,html body #hostStepStart .section-head h2{font-size:clamp(22px,3vw,30px);margin:0;line-height:1.3;text-shadow:0 0 8px rgba(147,51,234,.55),0 0 20px rgba(147,51,234,.4)}
+.h1-kugel{flex-shrink:0;align-self:center;transform-origin:50% 0;animation:h1Swing 3s ease-in-out infinite alternate;perspective:400px}
+.h1-kugel img{display:block;height:clamp(56px,13vh,120px);width:auto}
+.h1-kugel.spin img{animation:h1Spin 2s linear infinite}
+@keyframes h1Swing{from{transform:rotate(9deg)}to{transform:rotate(-9deg)}}
+@keyframes h1Spin{to{transform:rotateY(360deg)}}
+html body #hostStepSpotify .wizard-footer #spotifyLoader{max-width:380px}
+.nl{--w:min(280px,52vw);--p:0;position:relative;width:var(--w);height:90px;margin:0 auto}
+.nl-line{position:absolute;left:0;bottom:0;width:100%;aspect-ratio:1860/180;overflow:hidden;clip-path:inset(0 0 0 calc(var(--p)*100%))}
+.nl-line img{display:block;width:110.1%;max-width:none;margin:-27.4% 0 0 -5.4%}
+.nl-nose{position:absolute;top:10px;width:76px;height:76px;left:calc(var(--w)*var(--p) - 47px)}
+html body #hostStepRunde:not(.hidden){display:flex;flex-direction:column;height:var(--h1h,75dvh);overflow:hidden;gap:6px}
+#hostStepRunde>.row-3{display:flex;justify-content:center;gap:10px;margin:0;flex-shrink:0}
+#hostStepRunde>.row-3>div{width:130px;min-width:0;text-align:center}
+html body #hostStepRunde .row-3 input{padding:4px 8px;height:32px;min-height:0;font-size:14px;text-align:center;width:100%;margin:0}
+.runde-stage{flex:1;min-height:0;display:flex;gap:12px}
+html body #hostStepRunde .runde-stage .crate-mixer-box{margin:auto 0!important;padding-top:0!important;display:flex;flex-direction:column;align-items:center}
+#sleevePile{flex:1;min-width:0;position:relative;overflow:hidden;container-type:size}
+#sleevePile img{position:absolute;width:min(52cqh,30cqw);aspect-ratio:1;transition:left .7s,top .7s,transform .7s;filter:drop-shadow(0 4px 6px rgba(43,26,24,.3))}
+#hostStepRunde .wizard-footer{flex-shrink:0;margin:0}
+@media(max-width:680px){.runde-stage{flex-direction:column;align-items:center}#sleevePile{width:100%;min-height:90px}#sleevePile img{width:min(90cqh,28cqw)}}
+@media(prefers-reduced-motion:reduce){.h1-kugel,.h1-kugel.spin img{animation:none}#sleevePile img{transition:none}}
+</style>
+<script>
+function scatterSleeves() {
+  const pile = document.getElementById("sleevePile"), files = ["hardcover1","hardcover3_","hardcover_4","hardcover_6","hardcover_7"];
+  if (!pile.children.length) for (let i = 0; i < 15; i++) pile.insertAdjacentHTML("beforeend", `<img src="/assets/${files[i % 5]}.webp" alt="">`);
+  // 5 x 3 Raster mit Zufallsversatz: verstreut, überlappend, ohne Lücken
+  const slots = [...Array(15).keys()].sort(() => Math.random() - .5);
+  [...pile.children].forEach((img, i) => {
+    const x = (slots[i] % 5 + Math.random() * .8 - .4) / 4, y = (Math.floor(slots[i] / 5) + Math.random() * .6 - .3) / 2;
+    const cx = Math.max(0, Math.min(1, x)), cy = Math.max(0, Math.min(1, y));
+    img.style.left = `${cx * 100}%`; img.style.top = `${cy * 100}%`;
+    img.style.transform = `translate(${-cx * 100}%, ${-cy * 100}%) rotate(${Math.random() * 40 - 20}deg)`;
+    img.style.zIndex = Math.floor(Math.random() * 15);
+  });
+}
+function fitRunde() {
+  const el = document.getElementById("hostStepRunde");
+  if (!el.classList.contains("hidden")) el.style.setProperty("--h1h", Math.max(420, innerHeight - el.getBoundingClientRect().top - scrollY - 14) + "px");
+}
+scatterSleeves();
+new MutationObserver(fitRunde).observe(document.getElementById("hostStepRunde"), { attributes: true, attributeFilter: ["class"] });
+addEventListener("resize", fitRunde);
+setInterval(() => document.querySelector(".h1-kugel").classList.toggle("spin", spPlaying === "mp" || !mpAudio.paused), 300);
+</script>
 </body>
 </html>
