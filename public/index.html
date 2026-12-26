@@ -1,6 +1,4 @@
 
-
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -80,8 +78,8 @@
   }
 
   .shell { flex: 1; min-height: 0; width: 100%; max-width: 1180px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; }
-  .poster-frame { flex: 1; min-height: 0; border: 3px solid var(--plum-deep); background: var(--card); padding: 6px; box-shadow: 0 18px 48px rgba(0,0,0,0.45); display: flex; flex-direction: column; }
-  .poster-inner { flex: 1; min-height: 0; border: 1.5px solid var(--plum-deep); padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  .poster-frame { flex: 1; min-height: 0; border: 0; background: transparent; padding: 0; box-shadow: none; display: flex; flex-direction: column; }
+  .poster-inner { flex: 1; min-height: 0; border: 0; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: transparent; }
 
   header.masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 2px solid var(--plum-deep); padding-bottom: 10px; flex-shrink: 0; }
   .brand-tilt { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: clamp(26px, 4.2vw, 44px); color: var(--plum); transform: rotate(-3deg); display: inline-block; line-height: 1; }
@@ -235,7 +233,6 @@
     100% { transform: translateY(-50%) rotate(360deg); }
   }
 
-  /* Party-Promo - QR & PIN: reklame.png mit Quadrat (QR) und Rechteck (PIN) */
   #hostStepPromo.section-box {
     gap: 6px;
     padding: 10px 12px;
@@ -400,7 +397,6 @@
   .popup h2 { font-family: 'Rambros', 'Space Grotesk', sans-serif; font-size: 56px; color: var(--plum); margin: 0; }
   .hidden { display: none !important; }
 
-
   /* === Screenshot-Aligned Vintage Poster & Responsive Layout === */
   :root {
     --bg: #efe5d3;
@@ -418,7 +414,7 @@
   html, body {
     height: 100%;
     margin: 0;
-    background: var(--bg) !important;
+    background: url("/assets/background.webp") center / cover no-repeat fixed var(--bg, #efe5d3) !important;
     color: var(--ink) !important;
     font-family: "Denk One", "Space Grotesk", sans-serif !important;
     font-weight: 400 !important;
@@ -435,9 +431,7 @@
     padding: 5px;
     box-shadow: 0 6px 20px rgba(43, 26, 24, 0.14);
   }
-  .poster-inner {
-    border: 1.5px solid var(--ink);
-    background: var(--paper-card);
+  .poster-inner { border: 0; background: transparent;
     padding: 10px 12px;
     gap: 8px;
   }
@@ -516,7 +510,6 @@
     overflow-y: auto;
   }
 
-  /* Splash screen in matching vintage palette */
   #splashScreen {
     background: radial-gradient(circle at 50% 35%, rgba(83, 39, 75, 0.14), transparent 60%),
                 linear-gradient(160deg, var(--bg), var(--bg-2)) !important;
@@ -540,7 +533,6 @@
     transform: none !important;
   }
 
-  /* Step 1: Spotify input + centered parallel action buttons */
   .playlist-actions-row {
     display: flex;
     flex-wrap: nowrap;
@@ -568,7 +560,6 @@
     flex-shrink: 0;
   }
 
-  /* Step 2: Runde & Pool compact no-scroll */
   .crate-mixer-box {
     margin: 2px auto !important;
     padding: 10px 14px !important;
@@ -582,7 +573,6 @@
     height: clamp(96px, 18vh, 148px) !important;
   }
 
-  /* Party-Promo: reklame.webp with transparent QR square & PIN box */
   #hostStepPromo.section-box {
     overflow: hidden !important;
   }
@@ -644,7 +634,6 @@
     justify-content: center;
   }
 
-  /* Start grid (3-col on desktop, stacked cleanly on mobile) */
   .start-grid {
     grid-template-columns: 310px 1fr 240px;
     gap: 10px;
@@ -684,8 +673,6 @@
     .row-3 { grid-template-columns: 1fr; gap: 6px; }
   }
 
-
-  /* === Final Promo Layout (reklame.webp centerpiece + QR & PIN in cutouts) === */
   #hostStepPromo.section-box {
     overflow: hidden !important;
   }
@@ -794,8 +781,6 @@
     }
   }
 
-
-  /* Promo-Rahmen: reklame.webp als Rahmen um QR-Code und PIN */
   .promo-poster {
     position: relative;
     height: min(64dvh, 540px);
@@ -844,8 +829,6 @@
     overflow: hidden;
   }
 
-
-  /* === Final Centered Promo Frame (reklame.webp) === */
   #hostStepPromo.section-box {
     overflow: hidden !important;
   }
@@ -939,8 +922,6 @@
     }
   }
 
-
-  /* === Guarantee reklame.webp renders behind QR & PIN === */
   #hostStepPromo .promo-poster {
     position: relative !important;
     display: flex !important;
@@ -1000,8 +981,6 @@
     justify-content: center !important;
   }
 
-
-  /* Promo QR & PIN mit reklame.webp als Overlay */
   #hostStepPromo .promo-wrap {
     flex: 1 1 auto;
     min-height: 0;
@@ -1072,7 +1051,6 @@
     text-align: center;
   }
 
-
   /* === DE / ENG Sprachauswahl === */
   .lang-switch {
     display: inline-flex;
@@ -1101,7 +1079,6 @@
   .splash-lang-switch {
     margin-top: 6px;
   }
-
 
   /* === Spieler-Bingokarte garantiert sichtbar === */
   #playerView .bingo-board-wrap {
@@ -1137,7 +1114,6 @@
   #playerGrid .cell.marked span {
     color: #fff8ee !important;
   }
-
 </style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Denk+One&family=Monoton&display=swap" />
   <link rel="icon" href="/assets/kugl.webp" />
@@ -1190,22 +1166,25 @@
 
       <div class="page-stage">
         <section id="lobbyView" class="section-box">
+          <div class="lobby-kugel-wrap" aria-hidden="true">
+            <img src="/assets/kugl.webp" alt="" class="lobby-kugel" />
+          </div>
           <div class="section-head">
-            <h2>Wer biste heute?</h2>
+            <h2 class="who-today-heading">Wer bist du heute</h2>
           </div>
           <div class="choice-stage">
-            <p style="margin:0;font-weight:600;">Entscheide dich, ob du den Raum hostest oder als Spieler mit PIN einsteigst.</p>
-            <div class="choice-grid">
+            <p class="who-today-sub">Entscheide dich, ob du den Raum hostest oder als Spieler*in mit PIN einsteigst.</p>
+<div class="choice-grid">
               <div class="choice-col">
                 <img src="/assets/dj.webp" alt="DJ mit Schallplatte" />
                 <button type="button" class="choice-card" onclick="chooseDjMode()">
-                  <span class="choice-label">Icke bin der DJ</span>
+                  <span class="choice-label">Host</span>
                 </button>
               </div>
               <div class="choice-col">
                 <img src="/assets/schwoofen.webp" alt="Discotänzer beim Schwoofen" />
                 <button type="button" class="choice-card" onclick="chooseSchwoofMode()">
-                  <span class="choice-label">Ick schwoofe nur</span>
+                  <span class="choice-label">Spieler*in</span>
                 </button>
               </div>
             </div>
@@ -1437,7 +1416,7 @@ function stopTitleMusic() {
   if (titleFade || titleMusicAudio.paused) return;
   const vol = titleMusicAudio.volume, t0 = Date.now();
   titleFade = setInterval(() => {
-    const rest = 1 - (Date.now() - t0) / 1000; // 1 Sekunde
+    const rest = 1 - (Date.now() - t0) / 1000;
     if (rest > 0) { titleMusicAudio.volume = vol * rest; return; }
     clearInterval(titleFade); titleFade = null;
     titleMusicAudio.pause(); titleMusicAudio.currentTime = 0; titleMusicAudio.volume = vol;
@@ -1613,7 +1592,7 @@ function chooseDjMode() {
 }
 
 function chooseSchwoofMode() {
-  if (playerPin) document.getElementById("joinPinInput").value = playerPin;
+if (playerPin) document.getElementById("joinPinInput").value = playerPin;
   if (playerName) document.getElementById("joinNameInput").value = playerName;
   chooseRole("player");
 }
@@ -1643,7 +1622,7 @@ function showPlaylists(lists) {
 function hostBack() { if (autoOn) stopAutoPlay(); setHostPage("promo"); }
 
 function openOwnRoom() {
-  history.replaceState(null, "", location.pathname); // PIN aus dem Link entfernen
+  history.replaceState(null, "", location.pathname);
   playerPin = null; localStorage.removeItem("db_player_pin");
   startHost(true);
 }
@@ -1832,7 +1811,6 @@ function playTransitionFx(mode) {
 }
 
 let __songOneMinTimer = null;
-// ---- Spotify-Wiedergabe: 30 Sekunden aus der Songmitte ----
 let spPlayer = null, spDevice = null, spTokenCb = null, spPlaying = null, spTimers = [];
 function initSpotifyPlayer() {
   if (spPlayer) return;
@@ -1965,7 +1943,6 @@ function showOverlay(sub, title, text) {
   window.__bingoOverlayTimer = setTimeout(() => el.classList.remove("show"), durMs);
 }
 
-// Plattenkiste: [Datei, Hülle x,y,Breite,Höhe, Etikett links,oben,Breite,Höhe] in Bildpixeln (Basis 1932)
 const SLEEVES = [
   ["hardcover1",298,246,1334,1446,690,385,560,240],
   ["hardcover2",270,268,1415,1408,600,400,730,230],
@@ -2355,18 +2332,16 @@ function initProjectorModeIfNeeded() {
   attachVideoWithGifFallback(videos.platte, "platte");
   attachVideoWithGifFallback(videos.wenden, "wenden");
   attachVideoWithGifFallback(videos.asche, "asche");
-  const VIDEO_SPEED = 1.5; // Abspieltempo der Videos
+  const VIDEO_SPEED = 1.5;
   Object.values(videos).forEach(v => { v.defaultPlaybackRate = v.playbackRate = VIDEO_SPEED; });
   videos.wenden.pause?.(); videos.asche.pause?.();
 
   const qrEl = document.getElementById("projectorQr");
   const pinEl = document.getElementById("projectorPin");
-  const joinBox = document.getElementById("projectorJoinBox");
   const bingoOverlay = document.getElementById("projectorBingoOverlay");
   const bingoSub = document.getElementById("projectorBingoSub");
 
   let lastSongId;
-  let nextClip = "wenden";
   let lastEventId;
   let lastSeq = 0;
   let transitionTimers = [];
@@ -2383,7 +2358,7 @@ function initProjectorModeIfNeeded() {
         if (typeof el.play === "function") el.play().catch(() => {});
       } else {
         el.classList.remove("active");
-        el.pause?.(); // nur ein Video gleichzeitig dekodieren
+        el.pause?.();
       }
     });
   }
@@ -2423,7 +2398,6 @@ function initProjectorModeIfNeeded() {
     if (payload.seq) lastSeq = payload.seq;
 
     if (payload.pin && payload.pin !== pinEl.textContent) {
-      // neuer Raum: alles zuruecksetzen
       pinEl.textContent = payload.pin;
       lastSongId = undefined;
       hideBingo();
@@ -2490,7 +2464,6 @@ function initProjectorModeIfNeeded() {
 
 initProjectorModeIfNeeded();
 
-// Ab Sekunde 27 im Host-Player: Platte wenden (einmal pro Song)
 let flipDone = "";
 if (!__isProjectorMode) document.addEventListener("timeupdate", e => {
   const a = e.target;
@@ -2501,7 +2474,6 @@ if (!__isProjectorMode) document.addEventListener("timeupdate", e => {
   projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin });
 }, true);
 
-// ---- Countdown & Auto-Play ----
 var countdownSentAt = 0, countdownTimer = null;
 var autoOn = false, autoBusy = false, autoIdle = 0, autoLoop = null, autoSkip = new Set();
 
@@ -2531,7 +2503,6 @@ function countdownAudio() {
   if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume().catch(() => {});
   return sharedAudioCtx;
 }
-// Browser (vor allem Handys) erlauben Ton erst nach einem Tippen
 if (!__isProjectorMode) window.addEventListener("pointerdown", () => { try { countdownAudio(); } catch {} });
 function countdownBeep(n) {
   try {
@@ -2576,7 +2547,6 @@ function stopAutoPlay() {
   document.getElementById("hostAudioPlayer").pause();
   document.getElementById("autoPlayBtn").textContent = "Auto-Play starten";
 }
-// Naechster Song, sobald nichts mehr laeuft (Ende, 1-Minuten-Stopp oder nach Bingo)
 function autoWatch() {
   if (latestRoom?.gameOver) return stopAutoPlay();
   const audio = document.getElementById("hostAudioPlayer");
@@ -2593,11 +2563,9 @@ async function autoNext() {
   const song = open[Math.floor(Math.random() * open.length)];
   autoSkip.add(song.id);
   try {
-    // erst pruefen, ob es eine Preview gibt, sonst Song ueberspringen
     const res = await fetch(`/api/audio-preview?title=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}`);
     if (((spDevice && song.spotifyUri) || (await res.json()).previewUrl) && autoOn) {
       await hostPlayAndToggle(song.id);
-      // Browser blockiert oder Datei defekt: stoppen, statt den ganzen Pool abzuhaken
       if (autoOn && spPlaying === null && document.getElementById("hostAudioPlayer").paused) {
         stopAutoPlay();
         document.getElementById("audioHint").textContent = "Wiedergabe fehlgeschlagen. Auto-Play wurde gestoppt.";
@@ -2606,7 +2574,6 @@ async function autoNext() {
   } catch {}
   autoBusy = false;
 }
-
 </script>
 
 <script>
@@ -2621,9 +2588,9 @@ const I18N = {
     bgmOn: "Titelmusik: An",
     bgmOff: "Titelmusik: Aus",
     bgmClick: "Titelmusik: Klick zum Start",
-    lobbyTitle: "Wer biste heute?",
+    lobbyTitle: "Wer bist du heute",
     lobbyTag: "Auswahl",
-    lobbySub: "Entscheide dich, ob du den Raum hostest oder als Spieler mit PIN einsteigst.",
+    lobbySub: "Entscheide dich, ob du den Raum hostest oder als Spieler*in mit PIN einsteigst.",
     choiceDj: "Icke bin der DJ",
     choiceSchwoof: "Ick schwoofe nur",
     step1Title: "Schritt 1 · Spotify-Playlist",
@@ -2699,11 +2666,11 @@ const I18N = {
     bgmOn: "Theme Music: On",
     bgmOff: "Theme Music: Off",
     bgmClick: "Theme Music: Tap to start",
-    lobbyTitle: "Who are you today?",
+    lobbyTitle: "Who are you today",
     lobbyTag: "Choose",
     lobbySub: "Decide whether you want to host the room or join as a player with a PIN.",
-    choiceDj: "I'm the DJ",
-    choiceSchwoof: "I'm just dancing",
+    choiceDj: "Host",
+    choiceSchwoof: "Player",
     step1Title: "Step 1 · Spotify Playlist",
     step1Tag: "Auto Import",
     step1Label: "Public Spotify Playlist (Link)",
@@ -2791,11 +2758,9 @@ function applyTranslations() {
   const setHtml = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
   const setPlaceholder = (sel, ph) => { const el = document.querySelector(sel); if (el) el.placeholder = ph; };
 
-  // Language buttons active state
   ["splashLangDe", "navLangDe"].forEach(id => { const b = document.getElementById(id); if (b) b.classList.toggle("lang-active", currentLang === "de"); });
   ["splashLangEn", "navLangEn"].forEach(id => { const b = document.getElementById(id); if (b) b.classList.toggle("lang-active", currentLang === "en"); });
 
-  // Splash & Header
   setText("#splashAudioNote", t("splashAudioNote"));
   const navBtns = document.querySelectorAll("#topNav > button");
   if (navBtns[0]) navBtns[0].textContent = t("navLobby");
@@ -2804,7 +2769,6 @@ function applyTranslations() {
   const bgmBtn = document.getElementById("bgmBtn");
   if (bgmBtn) bgmBtn.textContent = lobbyMusicEnabled ? (titleMusicAudio.paused ? t("bgmClick") : t("bgmOn")) : t("bgmOff");
 
-  // Lobby
   setText("#lobbyView .section-head h2", t("lobbyTitle"));
   setText("#lobbyView .section-tag", t("lobbyTag"));
   setText("#lobbyView .choice-stage > p", t("lobbySub"));
@@ -2812,7 +2776,6 @@ function applyTranslations() {
   if (choiceLabels[0]) choiceLabels[0].textContent = t("choiceDj");
   if (choiceLabels[1]) choiceLabels[1].textContent = t("choiceSchwoof");
 
-  // Step 1 Spotify
   setText("#hostStepSpotify .section-head h2", t("step1Title"));
   setText("#hostStepSpotify .section-tag", t("step1Tag"));
   setText("#hostStepSpotify label", t("step1Label"));
@@ -2824,7 +2787,6 @@ function applyTranslations() {
   setText("#spotifyNextBtn", t("btnStep1Next"));
   setText("#step1Back", t("btnBack"));
 
-  // Step 2 Runde
   setText("#hostStepRunde .section-head h2", t("step2Title"));
   setText("#hostStepRunde .section-tag", t("step2Tag"));
   const rLabels = document.querySelectorAll("#hostStepRunde .row-3 label");
@@ -2836,14 +2798,12 @@ function applyTranslations() {
   if (rFootBtns[0]) rFootBtns[0].textContent = t("btnBackSpotify");
   if (rFootBtns[1]) rFootBtns[1].textContent = t("btnPromoteParty");
 
-  // Promo
   setText("#hostStepPromo .section-head h2", t("promoTitle"));
   const pFootBtns = document.querySelectorAll("#hostStepPromo .wizard-footer button");
   if (pFootBtns[0]) pFootBtns[0].textContent = t("btnBack");
   if (pFootBtns[1]) pFootBtns[1].textContent = t("btnStartParty");
   setText("#hostStepPromo .wizard-footer .credit", t("promoMusicHint"));
 
-  // Start / Live Host
   setText("#hostStepStart .section-head h2", t("startTitle"));
   setText("#hostStepStart .section-tag", t("startTag"));
   setText("#hostStepStart .pin-strip .credit", t("lblGamePin"));
@@ -2869,7 +2829,6 @@ function applyTranslations() {
   if (sFootBtns[4]) sFootBtns[4].textContent = t("btnReset");
   if (sFootBtns[5]) sFootBtns[5].textContent = t("btnNewRoom");
 
-  // Player View
   setText("#playerStartBtn", currentLang === "en" ? "Home" : "Startseite");
   setText("#playerView .section-head h2", t("playerTitle"));
   setText("#playerView .section-tag", t("playerTag"));
@@ -3023,10 +2982,8 @@ function goToStartScreen() {
   }
   window.scrollTo(0, 0);
 }
-
 </script>
 
-<!-- Disco Bingo: Änderungen. Komplett direkt vor 
 <style id="splashRedesignOverride">
   #splashScreen {
     position: fixed;
@@ -3184,10 +3141,87 @@ function goToStartScreen() {
   }
 </style>
 
-</body> in die index.html einfügen. -->
+<style id="lobbyLayoutOverride">
+  #lobbyView.section-box {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(251, 246, 236, 0.25) 35%, rgba(239, 229, 211, 0.92) 100%),
+      url("/assets/background.webp") center / cover no-repeat !important;
+  }
+  .lobby-kugel-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    margin-top: -12px;
+    margin-bottom: -6px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .lobby-kugel {
+    width: clamp(64px, 9vw, 104px);
+    height: clamp(64px, 9vw, 104px);
+    object-fit: contain;
+    transform-origin: top center;
+    animation: lobbyBallSwing 4.5s ease-in-out infinite;
+    filter: drop-shadow(0 6px 12px rgba(43, 26, 24, 0.25));
+  }
+  @keyframes lobbyBallSwing {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4deg); }
+  }
+  #lobbyView .choice-stage {
+    justify-content: center;
+    gap: 14px;
+    padding-bottom: 10px;
+  }
+#lobbyView .choice-grid {
+    max-width: 780px;
+    gap: 36px;
+    align-items: flex-end;
+  }
+  #lobbyView .choice-col {
+    max-width: 310px;
+    padding: 14px;
+    background: rgba(251, 246, 236, 0.88);
+    border: 2.5px solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink);
+  }
+  #lobbyView .choice-col::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 50%;
+    top: 78px;
+    transform: translateX(-50%);
+    width: 128%;
+    height: 156px;
+    background: url("/assets/discoboden.webp") center / cover no-repeat;
+    opacity: 0.72;
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 38%, rgba(0,0,0,0.45) 62%, transparent 82%);
+    mask-image: radial-gradient(circle at 50% 50%, #000 38%, rgba(0,0,0,0.45) 62%, transparent 82%);
+    pointer-events: none;
+  }
+  #lobbyView .choice-col img {
+    width: min(100%, 210px);
+    height: 210px;
+    object-fit: contain;
+  }
+  @media (max-width: 640px) {
+    #lobbyView .choice-grid {
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+    #lobbyView .choice-col {
+      width: 100%;
+      max-width: 340px;
+    }
+  }
+</style>
+
 <style>
-  /* Außen eine dicke Linie, innen keine Rahmen */
-  html body .poster-frame { border: 6px solid var(--ink) !important; padding: 0 !important; }
+  html body .poster-frame { border: 0 !important; padding: 0 !important; box-shadow: none !important; background: transparent !important; }
   html body .poster-inner,
   html body .section-box,
   html body .panel,
@@ -3200,18 +3234,15 @@ function goToStartScreen() {
   html body .section-head,
   html body .wizard-footer { border: 0 !important; }
 
-  /* Sound-Button */
   html body #bgmBtn { font-size: 0 !important; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px !important; }
   #bgmBtn::before { content: ""; width: 34px; height: 34px; background: url("/assets/box_laut.webp") center / contain no-repeat; }
   #bgmBtn.stumm::before { background-image: url("/assets/box_stumm.webp"); }
   #bgmBtn::after { content: "Sound"; font-size: 12px; }
 
-  /* Überschrift zentriert */
   #lobbyView .section-head { display: grid; grid-template-columns: 1fr auto 1fr; }
   #lobbyView .section-head h2 { grid-column: 2; text-align: center; }
   #lobbyView .section-tag { grid-column: 3; justify-self: end; }
 
-  /* Tanzboden (60 % transparent) und Schatten */
   .choice-col { position: relative; isolation: isolate; }
   .choice-col::before {
     content: ""; position: absolute; z-index: -1; left: -10%; width: 120%; top: 75px; height: 140px;
@@ -3219,7 +3250,6 @@ function goToStartScreen() {
   }
   .choice-col img { filter: drop-shadow(0 6px 6px rgba(43, 26, 24, 0.3)); }
 
-  /* Buttons, die wie Buttons aussehen */
   html body .choice-card {
     position: relative; margin-bottom: 6px;
     background: var(--plum) !important; color: #fff8ee !important;
@@ -3230,10 +3260,9 @@ function goToStartScreen() {
   html body .choice-card:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink); }
 </style>
 <script>
-  // Boxen-Bild passend zum Sound-Zustand
   (() => {
     const btn = document.getElementById("bgmBtn");
-    if (!btn) return; // Beamer-Tab hat keinen Button
+    if (!btn) return;
     const update = () => {
       btn.classList.toggle("stumm", !lobbyMusicEnabled);
       btn.setAttribute("aria-label", lobbyMusicEnabled ? "Sound an" : "Sound aus");
@@ -3245,14 +3274,11 @@ function goToStartScreen() {
 <style>
   #lobbyView .section-head h2 { font-size: clamp(30px, 6vw, 52px); text-shadow: 0 0 8px rgba(147,51,234,.55), 0 0 20px rgba(147,51,234,.4); }
   #hostStepSpotify .choice-col img { height: 150px; }
-  /* Discokugel dreht sich horizontal */
   .progress-kugel { animation: kugelDrehTip 1.6s linear infinite; }
   @keyframes kugelDrehTip { from { transform: translateY(-50%) rotateY(0); } to { transform: translateY(-50%) rotateY(360deg); } }
-  /* Host-2 */
   html body #hostStepRunde .crate-mixer-box { border: 0 !important; box-shadow: none !important; background: transparent !important; margin: auto !important; padding-top: 28px !important; flex-shrink: 0; }
   html body #hostStepRunde .crate-mixer-box img { width: clamp(150px, 32vh, 280px) !important; height: clamp(150px, 32vh, 280px) !important; filter: drop-shadow(0 8px 14px rgba(43,26,24,.4)); }
   #hostStepRunde .choice-card { width: auto; min-width: 240px; }
-  /* Host-4: Plattenspieler */
   @media (min-width: 901px) { #hostStepStart .start-grid { grid-template-columns: minmax(330px, 420px) 1fr 220px; }
     #hostStepStart .start-grid > .panel:first-child { overflow-y: auto; } }
   .deck-wrap { flex-shrink: 0; overflow: hidden; width: 100%; max-width: 460px; margin: 0 auto; }
@@ -3299,10 +3325,8 @@ function goToStartScreen() {
   })();
 </script>
 <style>
-  /* Trennlinien Host-4 */
   html body #hostStepStart .start-grid > .panel + .panel { border-left: 2px solid var(--ink) !important; }
   @media (max-width: 900px) { html body #hostStepStart .start-grid > .panel + .panel { border-left: 0 !important; border-top: 2px solid var(--ink) !important; } }
-  /* Plattenkiste */
   html body #hostSongs.song-list { position: relative; background: transparent !important; overflow-x: hidden; padding: 12px 8px 45%; max-height: 72vh; }
   html body #hostSongs .lp { display: block; position: relative; width: min(80%, 290px); margin: 0 auto; margin-bottom: calc(min(80%, 290px) * -.73); padding: 0; border: 0 !important; background: transparent !important; filter: drop-shadow(0 -4px 5px rgba(43,26,24,.35)); transition: transform .35s, margin .35s; }
   #hostSongs .lp img { position: absolute; top: 0; max-width: none; pointer-events: none; }
@@ -3312,13 +3336,11 @@ function goToStartScreen() {
   .lp-label { position: absolute; display: flex; flex-direction: column; justify-content: center; padding: 0 3%; overflow: hidden; text-align: center; text-transform: none; line-height: 1.1; color: var(--ink); }
   .lp-label b { font-size: 11.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .lp-label i { font-size: 9.5px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* Host-1: gleich große Buttons */
   #hostStepSpotify .choice-col { flex: 1 1 0; min-width: 0; }
   #hostStepSpotify .choice-card { height: 64px; padding-left: 8px; padding-right: 8px; overflow: hidden; }
   #hostStepSpotify .choice-label { white-space: nowrap; }
 </style>
 <script>
-  // Text auf Host-1 so verkleinern, dass er in den Button passt
   document.querySelectorAll("#hostStepSpotify .choice-card").forEach(btn => {
     const label = btn.querySelector(".choice-label");
     const fit = () => {
@@ -3332,28 +3354,22 @@ function goToStartScreen() {
   });
 </script>
 <style>
-  /* gespielte Songs deutlich markieren */
   #hostSongs .lp.played::after { content: "✓ Gespielt"; position: absolute; left: 4%; top: 5%; z-index: 2; padding: 3px 9px; transform: rotate(-9deg); background: #53274b; color: #fff8ee; border: 2px solid #fff8ee; border-radius: 4px; font-size: 13px; font-weight: 700; box-shadow: 0 2px 5px rgba(0,0,0,.4); }
   html[lang="en"] #hostSongs .lp.played::after { content: "✓ Played"; }
 </style>
 <style>
-  /* alle Buttons in der Schrift des PLAY-Buttons */
   html body button, html body button * { font-family: "Denk One", sans-serif !important; font-weight: 700 !important; }
   html body button:not(.lp) { letter-spacing: 0.08em; }
 </style>
 <script>
-  // nach dem Laden der Schrift die Host-1-Beschriftungen neu einpassen
   document.fonts.load('700 16px "Denk One"').then(() => document.querySelectorAll("#hostStepSpotify .choice-label").forEach(l => { l.textContent = l.textContent; }));
 </script>
 <style>
-  /* alle Buttons wie PLAY */
   html body button:not(.lp):not(.deck-play):not(.cell) { background: var(--plum) !important; color: #fff8ee !important; border: 2.5px solid var(--ink) !important; border-radius: 2px !important; box-shadow: 4px 4px 0 var(--ink) !important; }
   html body button:not(.lp):not(.deck-play):not(.cell):active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink) !important; }
   html body .lang-switch { border: 0; overflow: visible; gap: 6px; background: transparent; }
   html body .lang-switch button:not(.lang-active) { opacity: .55; }
-  /* Überschriften wie der Splash-Titel */
-  html body .section-head h2 { background: var(--paper-card); border: 2.5px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); padding: 4px 14px !important; line-height: 1.15; margin: 0 6px 6px 0; }
-  /* Spieler-Zettel */
+  html body .section-head h2 { background: transparent; border: 0; box-shadow: none; padding: 4px 14px !important; line-height: 1.15; margin: 0 6px 6px 0; }
   .zettel { position: relative; width: min(100%, 540px, 80dvh); aspect-ratio: 788 / 936; margin: 0 auto; flex-shrink: 0; container-type: inline-size; overflow: hidden; }
   .zettel > img { position: absolute; top: 0; left: -4.7%; width: 109.64%; max-width: none; transform: translateY(-9.46%); pointer-events: none; }
   #zettelHead { position: absolute; left: 14.3%; top: 7.8%; width: 71%; height: 11%; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: "Denk One", sans-serif; font-size: 5cqw; color: var(--ink); }
@@ -3363,7 +3379,6 @@ function goToStartScreen() {
   #playerGrid .cell strong { font-size: 2.5cqw; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
   #playerGrid .cell span { font-size: 2.1cqw; max-width: 100%; }
   html body #projectorTitle { color: #fff6ff !important; }
-  /* Beamer: QR und PIN im Reklame-Rahmen, oben links */
   html body #projectorJoinBox { left: 2vw; top: 3vh; bottom: auto; display: block; height: min(44vh, 30vw); aspect-ratio: 3 / 4; }
   .pj-frame { display: block; width: 100%; height: 100%; object-fit: contain; }
   .pj-slot { position: absolute; z-index: 2; background: #fff; border: 2px solid #374151; display: flex; align-items: center; justify-content: center; container-type: inline-size; }
@@ -3379,7 +3394,6 @@ function goToStartScreen() {
   .pj-head .splash-kugel { width: 22vh; height: 22vh; }
 </style>
 <style>
-  /* Beige: Navigation und Einstellungen. Lila: Aktionen */
   html body button.beige.beige.beige.beige { background: #e7d4b5 !important; color: var(--ink) !important; }
   html body #topNav > button.haus { font-size: 0 !important; padding: 8px 12px !important; }
   #topNav > button.haus::before { content: ""; display: block; width: 24px; height: 24px; background: var(--ink); clip-path: polygon(50% 0, 100% 45%, 87% 45%, 87% 100%, 61% 100%, 61% 64%, 39% 64%, 39% 100%, 13% 100%, 13% 45%, 0 45%); }
@@ -3405,13 +3419,11 @@ function goToStartScreen() {
   html body #playerView { overflow-y: auto; }
   html body #playerView .bingo-board-wrap { flex: 0 0 auto; align-items: flex-start; margin-top: 20px; }
   html body #hostStepStart .pin-strip { display: none !important; }
-  /* Promo: Rahmen 10 % größer, QR und PIN über dem Bild */
   html body #hostStepPromo .promo-frame { height: min(66dvh, 572px) !important; }
   html body #hostStepPromo .promo-qr-slot, html body #hostStepPromo .promo-pin-slot { z-index: 3 !important; background: #fff !important; border: 2px solid #374151; }
   html body #hostStepPromo .promo-pin-slot { color: #1f2937 !important; font-size: clamp(16px, 3.6dvh, 30px) !important; letter-spacing: .1em; }
   @media (min-width: 900px) { html body #hostStepPromo .promo-frame { height: min(50.6dvh, 506px) !important; } }
   html body #hostStepPromo { overflow-y: auto; }
-  /* Kleine Beschriftung unter Home- und Sound-Symbol */
   html body #topNav > button.haus, html body #topNav > button#bgmBtn { display: inline-flex !important; flex-direction: column; align-items: center; gap: 2px; }
   html body #topNav > button.haus::after { content: "Home"; font-size: 11px; line-height: 1; color: var(--ink); }
   html body #topNav > button#bgmBtn::after { content: "Sound an" !important; font-size: 11px; line-height: 1; color: var(--ink); }
@@ -3420,7 +3432,7 @@ function goToStartScreen() {
 <script>
   (() => {
     const home = document.querySelector("#topNav > button");
-    if (!home) return; // Beamer-Tab
+    if (!home) return;
     home.classList.add("haus");
     home.setAttribute("aria-label", "Lobby");
     home.title = "Lobby";
@@ -3429,7 +3441,7 @@ function goToStartScreen() {
   })();
 </script>
 
-<style id="splashRedesignOverride">
+<style id="splashRedesignOverride2">
   #splashScreen {
     position: fixed;
     inset: 0;
@@ -3441,148 +3453,39 @@ function goToStartScreen() {
     padding: 20px;
     background: url("/assets/background.webp") center / cover no-repeat var(--bg, #efe5d3) !important;
   }
-  #splashScreen .splash-floor {
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    transform: translateX(-50%);
-    width: min(110vw, 1320px);
-    height: 36vh;
-    background: url("/assets/discoboden1.webp") center bottom / contain no-repeat;
-    opacity: 0.2;
-    pointer-events: none;
-    z-index: 1;
+</style>
+
+
+<style id="noFrameSplashBgOverride">
+  html, body {
+    background: url("/assets/background.webp") center / cover no-repeat fixed var(--bg, #efe5d3) !important;
   }
-  #splashScreen .splash-kugel {
-    position: absolute;
-    top: clamp(12px, 3vh, 36px);
-    left: 50%;
-    width: clamp(120px, 18vw, 195px);
-    height: clamp(120px, 18vw, 195px);
-    object-fit: contain;
-    transform: translateX(-50%);
-    transform-origin: top center;
-    filter: drop-shadow(0 8px 18px rgba(43, 26, 24, 0.28));
-    animation: splashSwing 4.5s ease-in-out infinite;
-    pointer-events: none;
-    z-index: 2;
-  }
-  @keyframes splashSwing {
-    0%, 100% { transform: translateX(-50%) rotate(-4deg); }
-    50% { transform: translateX(-50%) rotate(4deg); }
-  }
-  #splashScreen .splash-fig {
-    position: absolute;
-    bottom: clamp(18px, 4vh, 52px);
-    height: clamp(220px, 48vh, 460px);
-    width: auto;
-    max-width: 32vw;
-    object-fit: contain;
-    mix-blend-mode: multiply;
-    filter: drop-shadow(0 10px 14px rgba(43, 26, 24, 0.25));
-    pointer-events: none;
-    z-index: 2;
-  }
-  #splashScreen .splash-fig-left { left: clamp(10px, 4vw, 64px); }
-  #splashScreen .splash-fig-right { right: clamp(10px, 4vw, 64px); }
-  #splashScreen .splash-center {
-    position: relative;
-    z-index: 3;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    margin-top: clamp(56px, 9vh, 100px);
-    text-align: center;
-  }
-  #splashScreen .splash-frame {
-    position: relative;
-    background: #f5ece0;
-    border: 3px solid #2b1a18;
-    box-shadow: 7px 7px 0 rgba(43, 26, 24, 0.85);
-    padding: 14px 34px 22px;
-  }
-  #splashScreen .splash-title {
-    font-family: "Monoton", "Denk One", sans-serif !important;
-    font-weight: 400 !important;
-    font-size: clamp(34px, 6.2vw, 74px);
-    line-height: 1.05;
-    letter-spacing: 0.08em;
-    color: #2b1a18 !important;
+  .shell,
+  .poster-frame,
+  .poster-inner,
+  .page-stage,
+  .section-box,
+  #lobbyView.section-box,
+  #hostStepSpotify.section-box,
+  #hostStepRunde.section-box,
+  #hostStepPromo.section-box,
+  #hostStepStart.section-box,
+  #playerView.section-box,
+  .panel {
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
-    padding: 0 !important;
-    transform: none !important;
   }
-  #splashScreen .splash-credit {
-    position: absolute;
-    right: 12px;
-    bottom: -24px;
-    font-family: "Denk One", sans-serif;
-    font-size: 12px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: #2b1a18;
-    font-weight: 700;
-  }
-  #splashScreen .play-btn {
-    margin-top: 18px;
-    min-width: 170px;
-    padding: 12px 34px;
-    font-family: "Denk One", sans-serif !important;
-    font-size: 26px;
-    letter-spacing: 0.1em;
-    color: #fff8ee !important;
-    background: #53274b !important;
-    border: 3px solid #2b1a18 !important;
-    border-radius: 8px !important;
-    box-shadow: 0 6px 0 #2b1a18 !important;
-    transform: none !important;
-  }
-  #splashScreen .play-btn:active {
-    transform: translateY(4px) !important;
-    box-shadow: 0 2px 0 #2b1a18 !important;
-  }
-  #splashScreen .splash-lang-switch {
-    display: inline-flex;
-    gap: 8px;
-    margin-top: 2px;
+  #splashScreen .splash-frame {
     background: transparent !important;
     border: 0 !important;
+    box-shadow: none !important;
+    padding: 14px 34px 22px !important;
   }
-  #splashScreen .splash-lang-switch button {
-    min-width: 64px;
-    padding: 7px 14px !important;
-    font-size: 15px !important;
-    background: #53274b !important;
-    color: #fff8ee !important;
-    border: 2.5px solid #2b1a18 !important;
-    border-radius: 6px !important;
-    box-shadow: 4px 4px 0 #2b1a18 !important;
-  }
-  #splashScreen .splash-lang-switch button:not(.lang-active) { opacity: 0.65; }
-  #splashAudioNote {
-    color: #2b1a18;
-    font-size: 12px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    font-weight: 700;
-    background: rgba(251, 246, 236, 0.78);
-    padding: 4px 10px;
-    border: 1.5px solid rgba(43, 26, 24, 0.45);
-  }
-  @media (max-width: 820px) {
-    #splashScreen .splash-fig {
-      height: clamp(140px, 26vh, 230px);
-      bottom: 12px;
-      opacity: 0.9;
-    }
-    #splashScreen .splash-center { margin-top: 24px; }
-  }
-  html body #topNav > button.haus,
-  html body #topNav > button:first-child {
-    display: none !important;
+  .section-head h2 {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
   }
 </style>
 
