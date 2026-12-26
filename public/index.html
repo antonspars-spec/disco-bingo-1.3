@@ -1924,7 +1924,7 @@ async function hostPlayAndToggle(songId) {
   const laeuft = (spPlaying !== null && spPlaying !== "mp") || (!audio.paused && activeAudioSongId !== null && activeAudioSongId !== songId);
   if (laeuft && !autoBusy) {
     playScratch();
-    await new Promise(r => setTimeout(r, 1500));
+    await new Promise(r => setTimeout(r, 800));
     if (crateId !== songId) return;
   }
   stopSpotify();
@@ -3767,7 +3767,7 @@ function playScratch() { scratchFx.currentTime = 0; scratchFx.play().catch(() =>
     if (spPlaying !== null && spPlaying !== "mp") { left = clipSeconds() - (Date.now() - spStart) / 1000; key = "s" + spStart; }
     else if ((!a.paused || a.ended) && a.duration) { left = a.duration - a.currentTime; key = a.src; }
     if (left === null) return;
-    if (left <= 1.5 && scratched !== key) { scratched = key; if (!a.ended) playScratch(); }
+    if (left <= 0.8 && scratched !== key) { scratched = key; if (!a.ended) playScratch(); }
     if (left <= 1.5 && flipped !== key) { flipped = key; if (autoOn) projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin }); }
     if (left <= 0.15 && nexted !== key && !autoBusy) { nexted = key; if (autoOn) autoNext(); }
   }, 100);
