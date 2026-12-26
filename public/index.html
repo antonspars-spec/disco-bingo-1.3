@@ -1215,7 +1215,7 @@
   <div id="miniPlayer">
     <button type="button" id="mpPlay" aria-label="Play" onclick="mpToggle(true)"><img src="/assets/play1.webp" alt=""></button>
     <button type="button" id="mpPause" aria-label="Pause" onclick="mpToggle(false)"><img src="/assets/pause.webp" alt=""></button>
-    <button type="button" id="mpNext" aria-label="Nächster Song" title="Nächster Song" onclick="mpNext()"><svg viewBox="0 0 44 44" width="40" height="40" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#e7d4b5" stroke="#2b1a18" stroke-width="2.5"/><path d="M13 13l11 9-11 9zM22 13l11 9-11 9zM31 13h3v18h-3z" fill="#53274b"/></svg></button>
+    <button type="button" id="mpNext" aria-label="Nächster Song" title="Nächster Song" onclick="mpNext()"><img src="/assets/next.webp" alt=""></button>
     <img id="mpCover" src="/assets/vinyl.webp" alt="">
     <div class="mp-info"><span>Vorhören</span><b id="mpTitle">Play drücken</b></div>
     <div class="mp-bar"><i id="mpFill"></i><input id="mpSeek" type="range" min="0" max="1000" value="0" aria-label="Position"></div>
@@ -3839,15 +3839,59 @@ html body #splashScreen #splashSound,html body #splashScreen #splashSound span{c
 function mpNext() { mpIndex++; mpToggle(true); }
 // Splash: Sound-Button deckungsgleich mit dem der Kopfzeile (wie auf Host-1)
 function placeSplashSound() {
-  const y = document.getElementById("bgmBtn").getBoundingClientRect(), x = document.querySelector(".brand-tilt").getBoundingClientRect();
+  const y = document.getElementById("bgmBtn").getBoundingClientRect(), x = y;
   const b = document.getElementById("splashSound");
   const s = document.getElementById("splashScreen");
   if (b.parentElement !== s) s.appendChild(b);
   b.style.position = "fixed"; b.style.right = "auto";
-  b.style.left = Math.max(10, x.left) + "px"; b.style.top = (y.height ? y.top + scrollY : 14) + "px";
+  b.style.left = (x.width ? x.left : innerWidth - 74) + "px"; b.style.top = (y.height ? y.top + scrollY : 14) + "px";
 }
 placeSplashSound();
 addEventListener("resize", placeSplashSound); addEventListener("load", placeSplashSound);
+</script>
+<style>
+/* Ladebalken: feste Ebenen, Line unten, Nase darüber */
+.nl{height:90px}
+.nl .nl-line{top:auto;bottom:0;height:calc(var(--w)*.097);aspect-ratio:auto;z-index:1;background:url("/assets/line.webp") no-repeat;background-size:calc(var(--w)*1.101) auto;background-position:calc(var(--w)*-.054) calc(var(--w)*-.274)}
+.nl .nl-line img{display:none}
+.nl .nl-nose{top:auto;bottom:4px;z-index:2}
+/* Playlist mit eigener Scrollleiste (zeitleiste.webp hochkant) */
+.pl-wrap{flex:1;min-height:0;display:flex;gap:4px}
+.pl-wrap>#spotifyPlaylists{flex:1!important;min-width:0;scrollbar-width:none}
+.pl-wrap>#spotifyPlaylists::-webkit-scrollbar{display:none}
+.pl-bar{position:relative;flex:none;width:28px;touch-action:none;cursor:pointer}
+.pl-bar[hidden]{display:none}
+.pl-bar i{position:absolute;left:50%;top:50%;width:var(--len,100px);height:28px;transform:translate(-50%,-50%) rotate(90deg);background:url("/assets/zeitleiste.webp") 50.6% 50.5%/108.4% 548.6% no-repeat}
+.pl-bar b{position:absolute;left:6px;width:12px;height:12px;border-radius:50%;background:#fff8ee;border:2px solid var(--ink)}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){
+ .pl-wrap{flex:none;max-height:38dvh}
+ html body #hostStepSpotify .pl-wrap>#spotifyPlaylists{max-height:38dvh}
+}
+</style>
+<script>
+(() => {
+  const list = document.getElementById("spotifyPlaylists"), wrap = document.createElement("div"), bar = document.createElement("div");
+  wrap.className = "pl-wrap"; bar.className = "pl-bar"; bar.innerHTML = "<i></i><b></b>"; bar.hidden = true;
+  list.before(wrap); wrap.append(list, bar);
+  const knob = bar.querySelector("b");
+  const update = () => {
+    const max = list.scrollHeight - list.clientHeight;
+    bar.hidden = max <= 2;
+    if (bar.hidden) return;
+    const len = bar.clientHeight;
+    bar.style.setProperty("--len", len + "px");
+    knob.style.top = 6 + (len - 28) * list.scrollTop / max + "px";
+  };
+  const drag = e => {
+    const r = bar.getBoundingClientRect(), p = Math.max(0, Math.min(1, (e.clientY - r.top - 14) / (r.height - 28)));
+    list.scrollTop = p * (list.scrollHeight - list.clientHeight);
+  };
+  bar.addEventListener("pointerdown", e => { bar.setPointerCapture(e.pointerId); drag(e); });
+  bar.addEventListener("pointermove", e => { if (bar.hasPointerCapture(e.pointerId)) drag(e); });
+  list.addEventListener("scroll", update);
+  new MutationObserver(update).observe(list, { childList: true, subtree: true });
+  new ResizeObserver(update).observe(list);
+})();
 </script>
 </body>
 </html>
