@@ -1145,14 +1145,27 @@
 <body>
 
 <div id="splashScreen" onclick="if (lobbyMusicEnabled && !songPlayedOnce && titleMusicAudio.paused) startTitleMusic();">
+  <div class="splash-floor" aria-hidden="true"></div>
+
   <img src="/assets/kugl.webp" alt="Discokugel" class="splash-kugel" />
-  <div class="splash-title">Disco Bingo</div>
-  <button type="button" class="play-btn" onclick="event.stopPropagation(); enterFromSplash();">PLAY</button>
-  <div class="lang-switch splash-lang-switch" onclick="event.stopPropagation();">
-    <button type="button" id="splashLangDe" class="lang-active" onclick="setLanguage('de')">DE</button>
-    <button type="button" id="splashLangEn" onclick="setLanguage('en')">ENG</button>
+  <img src="/assets/schwoofen.webp" alt="" class="splash-fig splash-fig-left" aria-hidden="true" />
+  <img src="/assets/tanzenw2.webp" alt="" class="splash-fig splash-fig-right" aria-hidden="true" />
+
+  <div class="splash-center">
+    <div class="splash-frame">
+      <div class="splash-title">DISCO BINGO</div>
+      <div class="splash-credit">CREATED BY ANTON</div>
+    </div>
+
+    <button type="button" class="play-btn" onclick="event.stopPropagation(); enterFromSplash();">PLAY</button>
+
+    <div class="lang-switch splash-lang-switch" onclick="event.stopPropagation();">
+      <button type="button" id="splashLangDe" class="lang-active" onclick="setLanguage('de')">DE</button>
+      <button type="button" id="splashLangEn" onclick="setLanguage('en')">ENG</button>
+    </div>
+
+    <div id="splashAudioNote">Tippen für Titelmusik (falls Browser blockiert)</div>
   </div>
-  <div id="splashAudioNote" style="color:#374151;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Tippen für Titelmusik (falls Browser blockiert)</div>
 </div>
 
 <div class="shell">
@@ -3013,7 +3026,165 @@ function goToStartScreen() {
 
 </script>
 
-<!-- Disco Bingo: Änderungen. Komplett direkt vor </body> in die index.html einfügen. -->
+<!-- Disco Bingo: Änderungen. Komplett direkt vor 
+<style id="splashRedesignOverride">
+  #splashScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: url("/assets/background.webp") center / cover no-repeat var(--bg, #efe5d3) !important;
+  }
+  #splashScreen .splash-floor {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: min(110vw, 1320px);
+    height: 36vh;
+    background: url("/assets/discoboden.webp") center bottom / contain no-repeat;
+    opacity: 0.2;
+    pointer-events: none;
+    z-index: 1;
+  }
+  #splashScreen .splash-kugel {
+    position: absolute;
+    top: clamp(12px, 3vh, 36px);
+    left: 50%;
+    width: clamp(120px, 18vw, 195px);
+    height: clamp(120px, 18vw, 195px);
+    object-fit: contain;
+    transform: translateX(-50%);
+    transform-origin: top center;
+    filter: drop-shadow(0 8px 18px rgba(43, 26, 24, 0.28));
+    animation: splashSwing 4.5s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 2;
+  }
+  @keyframes splashSwing {
+    0%, 100% { transform: translateX(-50%) rotate(-4deg); }
+    50% { transform: translateX(-50%) rotate(4deg); }
+  }
+  #splashScreen .splash-fig {
+    position: absolute;
+    bottom: clamp(18px, 4vh, 52px);
+    height: clamp(220px, 48vh, 460px);
+    width: auto;
+    max-width: 32vw;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    filter: drop-shadow(0 10px 14px rgba(43, 26, 24, 0.25));
+    pointer-events: none;
+    z-index: 2;
+  }
+  #splashScreen .splash-fig-left { left: clamp(10px, 4vw, 64px); }
+  #splashScreen .splash-fig-right { right: clamp(10px, 4vw, 64px); }
+  #splashScreen .splash-center {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    margin-top: clamp(56px, 9vh, 100px);
+    text-align: center;
+  }
+  #splashScreen .splash-frame {
+    position: relative;
+    background: #f5ece0;
+    border: 3px solid #2b1a18;
+    box-shadow: 7px 7px 0 rgba(43, 26, 24, 0.85);
+    padding: 14px 34px 22px;
+  }
+  #splashScreen .splash-title {
+    font-family: "Monoton", "Denk One", sans-serif !important;
+    font-weight: 400 !important;
+    font-size: clamp(34px, 6.2vw, 74px);
+    line-height: 1.05;
+    letter-spacing: 0.08em;
+    color: #2b1a18 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
+  #splashScreen .splash-credit {
+    position: absolute;
+    right: 12px;
+    bottom: -24px;
+    font-family: "Denk One", sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #2b1a18;
+    font-weight: 700;
+  }
+  #splashScreen .play-btn {
+    margin-top: 18px;
+    min-width: 170px;
+    padding: 12px 34px;
+    font-family: "Denk One", sans-serif !important;
+    font-size: 26px;
+    letter-spacing: 0.1em;
+    color: #fff8ee !important;
+    background: #53274b !important;
+    border: 3px solid #2b1a18 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 6px 0 #2b1a18 !important;
+    transform: none !important;
+  }
+  #splashScreen .play-btn:active {
+    transform: translateY(4px) !important;
+    box-shadow: 0 2px 0 #2b1a18 !important;
+  }
+  #splashScreen .splash-lang-switch {
+    display: inline-flex;
+    gap: 8px;
+    margin-top: 2px;
+    background: transparent !important;
+    border: 0 !important;
+  }
+  #splashScreen .splash-lang-switch button {
+    min-width: 64px;
+    padding: 7px 14px !important;
+    font-size: 15px !important;
+    background: #53274b !important;
+    color: #fff8ee !important;
+    border: 2.5px solid #2b1a18 !important;
+    border-radius: 6px !important;
+    box-shadow: 4px 4px 0 #2b1a18 !important;
+  }
+  #splashScreen .splash-lang-switch button:not(.lang-active) { opacity: 0.65; }
+  #splashAudioNote {
+    color: #2b1a18;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 700;
+    background: rgba(251, 246, 236, 0.78);
+    padding: 4px 10px;
+    border: 1.5px solid rgba(43, 26, 24, 0.45);
+  }
+  @media (max-width: 820px) {
+    #splashScreen .splash-fig {
+      height: clamp(140px, 26vh, 230px);
+      bottom: 12px;
+      opacity: 0.9;
+    }
+    #splashScreen .splash-center { margin-top: 24px; }
+  }
+  html body #topNav > button.haus,
+  html body #topNav > button:first-child {
+    display: none !important;
+  }
+</style>
+
+</body> in die index.html einfügen. -->
 <style>
   /* Außen eine dicke Linie, innen keine Rahmen */
   html body .poster-frame { border: 6px solid var(--ink) !important; padding: 0 !important; }
@@ -3257,5 +3428,163 @@ function goToStartScreen() {
       .forEach(b => b.classList.add("beige"));
   })();
 </script>
+
+<style id="splashRedesignOverride">
+  #splashScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: url("/assets/background.webp") center / cover no-repeat var(--bg, #efe5d3) !important;
+  }
+  #splashScreen .splash-floor {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: min(110vw, 1320px);
+    height: 36vh;
+    background: url("/assets/discoboden.webp") center bottom / contain no-repeat;
+    opacity: 0.2;
+    pointer-events: none;
+    z-index: 1;
+  }
+  #splashScreen .splash-kugel {
+    position: absolute;
+    top: clamp(12px, 3vh, 36px);
+    left: 50%;
+    width: clamp(120px, 18vw, 195px);
+    height: clamp(120px, 18vw, 195px);
+    object-fit: contain;
+    transform: translateX(-50%);
+    transform-origin: top center;
+    filter: drop-shadow(0 8px 18px rgba(43, 26, 24, 0.28));
+    animation: splashSwing 4.5s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 2;
+  }
+  @keyframes splashSwing {
+    0%, 100% { transform: translateX(-50%) rotate(-4deg); }
+    50% { transform: translateX(-50%) rotate(4deg); }
+  }
+  #splashScreen .splash-fig {
+    position: absolute;
+    bottom: clamp(18px, 4vh, 52px);
+    height: clamp(220px, 48vh, 460px);
+    width: auto;
+    max-width: 32vw;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    filter: drop-shadow(0 10px 14px rgba(43, 26, 24, 0.25));
+    pointer-events: none;
+    z-index: 2;
+  }
+  #splashScreen .splash-fig-left { left: clamp(10px, 4vw, 64px); }
+  #splashScreen .splash-fig-right { right: clamp(10px, 4vw, 64px); }
+  #splashScreen .splash-center {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    margin-top: clamp(56px, 9vh, 100px);
+    text-align: center;
+  }
+  #splashScreen .splash-frame {
+    position: relative;
+    background: #f5ece0;
+    border: 3px solid #2b1a18;
+    box-shadow: 7px 7px 0 rgba(43, 26, 24, 0.85);
+    padding: 14px 34px 22px;
+  }
+  #splashScreen .splash-title {
+    font-family: "Monoton", "Denk One", sans-serif !important;
+    font-weight: 400 !important;
+    font-size: clamp(34px, 6.2vw, 74px);
+    line-height: 1.05;
+    letter-spacing: 0.08em;
+    color: #2b1a18 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
+  #splashScreen .splash-credit {
+    position: absolute;
+    right: 12px;
+    bottom: -24px;
+    font-family: "Denk One", sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #2b1a18;
+    font-weight: 700;
+  }
+  #splashScreen .play-btn {
+    margin-top: 18px;
+    min-width: 170px;
+    padding: 12px 34px;
+    font-family: "Denk One", sans-serif !important;
+    font-size: 26px;
+    letter-spacing: 0.1em;
+    color: #fff8ee !important;
+    background: #53274b !important;
+    border: 3px solid #2b1a18 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 6px 0 #2b1a18 !important;
+    transform: none !important;
+  }
+  #splashScreen .play-btn:active {
+    transform: translateY(4px) !important;
+    box-shadow: 0 2px 0 #2b1a18 !important;
+  }
+  #splashScreen .splash-lang-switch {
+    display: inline-flex;
+    gap: 8px;
+    margin-top: 2px;
+    background: transparent !important;
+    border: 0 !important;
+  }
+  #splashScreen .splash-lang-switch button {
+    min-width: 64px;
+    padding: 7px 14px !important;
+    font-size: 15px !important;
+    background: #53274b !important;
+    color: #fff8ee !important;
+    border: 2.5px solid #2b1a18 !important;
+    border-radius: 6px !important;
+    box-shadow: 4px 4px 0 #2b1a18 !important;
+  }
+  #splashScreen .splash-lang-switch button:not(.lang-active) { opacity: 0.65; }
+  #splashAudioNote {
+    color: #2b1a18;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 700;
+    background: rgba(251, 246, 236, 0.78);
+    padding: 4px 10px;
+    border: 1.5px solid rgba(43, 26, 24, 0.45);
+  }
+  @media (max-width: 820px) {
+    #splashScreen .splash-fig {
+      height: clamp(140px, 26vh, 230px);
+      bottom: 12px;
+      opacity: 0.9;
+    }
+    #splashScreen .splash-center { margin-top: 24px; }
+  }
+  html body #topNav > button.haus,
+  html body #topNav > button:first-child {
+    display: none !important;
+  }
+</style>
+
 </body>
 </html>
