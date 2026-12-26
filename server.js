@@ -546,6 +546,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         previewUrl: item?.previewUrl || null,
         trackViewUrl: item?.trackViewUrl || null,
+        cover: item?.artworkUrl100?.replace("100x100", "300x300") || null,
         trackName: item?.trackName || title,
         artistName: item?.artistName || artist
       }));
