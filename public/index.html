@@ -3681,7 +3681,7 @@ html body #hostStepRunde .runde-stage .crate-mixer-box{margin:auto 0!important;p
 <script>
 function sleeveCard(k, song) {
   const [f,,,,, lx, ly, lw, lh] = SLEEVES[k], pc = v => (v / 19.32).toFixed(2) + "%";
-  return `<img src="/assets/${f}.webp" alt=""><span style="left:${pc(lx)};top:${pc(ly)};width:${pc(lw)};height:${pc(lh)}">${song ? `<b>${esc(song.title)}</b><i>${esc(song.artist)}</i>` : ""}</span>`;
+  return `<img src="/assets/${f}.webp" alt=""><span data-song="${song?.id ?? ""}" style="left:${pc(lx)};top:${pc(ly)};width:${pc(lw)};height:${pc(lh)}">${song ? `<b>${esc(song.title)}</b><i>${esc(song.artist)}</i>` : ""}</span>`;
 }
 function labelSleeves() {
   const songs = [...(latestRoom?.songs || [])].sort(() => Math.random() - .5);
@@ -3893,6 +3893,49 @@ addEventListener("resize", placeSplashSound); addEventListener("load", placeSpla
   list.addEventListener("scroll", update);
   new MutationObserver(update).observe(list, { childList: true, subtree: true });
   new ResizeObserver(update).observe(list);
+})();
+</script>
+<style>
+:root{--cover-deck:.1} /* 90 % Transparenz; höher = Cover kräftiger */
+.cov{position:absolute;pointer-events:none;background:center/cover no-repeat;opacity:var(--cover-deck)}
+</style>
+<script>
+(() => {
+  // Bereich mit Zettel + Klebestreifen je Hülle: links, oben, rechts, unten (Bildraster 1932)
+  const HOLE = { hardcover1:[605,308,1330,700], "hardcover3_":[470,293,1468,720], "hardcover_4":[392,247,1525,712], "hardcover_6":[580,310,1356,738], "hardcover_7":[240,318,1690,582] };
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem("db_covers")) || {}; } catch {}
+  const queue = new Map(), failed = new Set();
+  function paint(box, song, cropped) {
+    const f = box.querySelector("img")?.getAttribute("src").split("/").pop().replace(".webp", "");
+    const s = SLEEVES.find(x => x[0] === f); if (!s || !song) return;
+    const key = song.title + "|" + song.artist, url = cache[key];
+    if (!url) { if (!failed.has(key)) queue.set(key, song); return; }
+    let c = box.querySelector(".cov");
+    if (c?.dataset.key === key) return;
+    if (!c) { c = document.createElement("div"); c.className = "cov"; box.querySelector("img").after(c); }
+    const [, x, y, w, hh, lx, ly, lw, lh] = s, [a, b, r, u] = HOLE[f] || [lx - 80, ly - 70, lx + lw + 80, ly + lh + 70];
+    const px = v => Math.max(0, Math.min(100, (v - x) / w * 100)) + "%", py = v => Math.max(0, Math.min(100, (v - y) / hh * 100)) + "%";
+    c.dataset.key = key;
+    Object.assign(c.style, { backgroundImage: `url("${url}")`,
+      left: cropped ? 0 : x / 19.32 + "%", top: cropped ? 0 : y / 19.32 + "%", width: cropped ? "100%" : w / 19.32 + "%", height: cropped ? "100%" : hh / 19.32 + "%",
+      clipPath: `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${px(a)} ${py(b)},${px(a)} ${py(u)},${px(r)} ${py(u)},${px(r)} ${py(b)},${px(a)} ${py(b)})` });
+  }
+  const seen = el => { const r = el.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight; };
+  setInterval(() => {
+    const songs = latestRoom?.songs; if (!songs) return;
+    const find = id => songs.find(s => String(s.id) === id);
+    document.querySelectorAll(".lp").forEach(el => { if (seen(el)) paint(el, find(el.dataset.id), true); });
+    document.querySelectorAll("#sleevePile .sl, #nowSleeve").forEach(el => { if (seen(el)) paint(el, find(el.querySelector("span")?.dataset.song), false); });
+  }, 500);
+  // Langsam laden, damit iTunes die Vorschau-Anfragen nicht sperrt
+  setInterval(async () => {
+    const next = queue.entries().next().value; if (!next) return;
+    const [key, song] = next; queue.delete(key);
+    try {
+      const d = await (await fetch(`/api/audio-preview?title=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}`)).json();
+      if (d.cover) { cache[key] = d.cover; localStorage.setItem("db_covers", JSON.stringify(cache)); } else failed.add(key);
+    } catch { failed.add(key); }
+  }, 3200);
 })();
 </script>
 </body>
