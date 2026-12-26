@@ -1441,6 +1441,7 @@ function stopTitleMusic() {
 
 function startTitleMusic() {
   if (!lobbyMusicEnabled || songPlayedOnce || titleHeld) return;
+  if (role === "player" && document.getElementById("splashScreen").classList.contains("hidden")) return;
   if (titleFade) { clearInterval(titleFade); titleFade = null; titleMusicAudio.volume = 0.65; }
   titleMusicAudio.play().then(() => {
     const btn = document.getElementById("bgmBtn");
@@ -1569,6 +1570,7 @@ connectWs();
 
 function updateVisibility() {
   const isLobby = role === "lobby", isPlayer = role === "player", isHost = role === "host";
+  if (document.getElementById("splashScreen").classList.contains("hidden")) isPlayer ? stopTitleMusic() : (titleMusicAudio.paused && startTitleMusic());
   document.getElementById("lobbyView").classList.toggle("hidden", !isLobby);
   document.getElementById("playerView").classList.toggle("hidden", !isPlayer);
   document.getElementById("hostStepSpotify").classList.toggle("hidden", !(isHost && hostPage === "spotify"));
@@ -1882,7 +1884,6 @@ async function playSpotify(song, hint) {
   if (!r.ok) { hint.textContent = `Spotify-Fehler ${r.status}`; return; }
   spPlaying = song.id;
   spStart = Date.now();
-  playScratch();
   document.getElementById("deck")?.classList.add("laeuft");
   hint.textContent = `Spotify (${clipSeconds()} s): ${song.title} — ${song.artist}`;
   spTimers = [
@@ -1919,6 +1920,12 @@ async function hostPlayAndToggle(songId) {
   const fxMode = document.getElementById("fxSelect")?.value || "backspin";
   spPlayer?.activateElement?.();
   if (spPlaying === songId) { stopSpotify(); hint.textContent = "Pausiert."; return; }
+  const laeuft = (spPlaying !== null && spPlaying !== "mp") || (!audio.paused && activeAudioSongId !== null && activeAudioSongId !== songId);
+  if (laeuft && !autoBusy) {
+    playScratch();
+    await new Promise(r => setTimeout(r, 1500));
+    if (crateId !== songId) return;
+  }
   stopSpotify();
   if (spDevice && song.spotifyUri) { audio.pause(); activeAudioSongId = null; return playSpotify(song, hint); }
   if (activeAudioSongId === songId && !audio.paused) {
@@ -1943,7 +1950,6 @@ async function hostPlayAndToggle(songId) {
       audio.loop = false;
       activeAudioSongId = songId;
       await audio.play();
-      playScratch();
       hint.textContent = `Preview (30 s): ${song.title} — ${song.artist}`;
     } else hint.textContent = "Keine Preview gefunden.";
   } catch { hint.textContent = "Audio-Preview nicht verfügbar."; }
@@ -3706,7 +3712,7 @@ setInterval(() => document.querySelector(".h1-kugel").classList.toggle("spin", s
 html body #topNav>button.haus.haus.haus.haus.haus,html body #topNav>button#bgmBtn.beige.beige{margin:0!important;justify-content:flex-end;align-self:flex-end;height:74px!important}
 html body #topNav>button#bgmBtn::before{width:56px!important;height:56px!important;flex:none}
 html body #topNav>button.haus::before{flex:none}
-#splashSound{position:absolute;top:14px;left:14px;z-index:30;background:none!important;border:0!important;box-shadow:none!important;padding:0;display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:700;color:var(--ink);cursor:pointer}
+#splashSound{position:absolute;top:14px;right:14px;z-index:30;background:none!important;border:0!important;box-shadow:none!important;padding:0;display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:700;color:var(--ink);cursor:pointer}
 #splashSound::before{content:"";width:56px;height:56px;background:url("/assets/box_laut.webp") center/125% no-repeat}
 #splashSound.stumm::before{background-image:url("/assets/box_stumm.webp")}
 #splashSound span::after{content:"Sound an"}#splashSound.stumm span::after{content:"Sound aus"}
@@ -3749,22 +3755,70 @@ function playScratch() { scratchFx.currentTime = 0; scratchFx.play().catch(() =>
   const wrap = document.querySelector("#hostStepStart .deck-wrap");
   wrap.insertAdjacentHTML("afterbegin", '<div id="nowSleeve" hidden></div>');
   const now = document.getElementById("nowSleeve");
-  let shown = null, songCount = 0, flipped = "", nexted = "";
+  let shown = null, songCount = 0, flipped = "", nexted = "", scratched = "";
   setInterval(() => {
     const id = latestRoom?.currentSongId ?? null, song = latestRoom?.songs?.find(s => s.id === id);
     if (id !== shown) { shown = id; now.hidden = !song; if (song) now.innerHTML = sleeveCard([0,2,3,5,6][Math.abs(Number(id) || 0) % 5], song); }
     const n = latestRoom?.songs?.length || 0;
     if (n !== songCount) { songCount = n; labelSleeves(); }
-    if (!autoOn) return;
     const a = document.getElementById("hostAudioPlayer");
     let left = null, key = "";
     if (spPlaying !== null && spPlaying !== "mp") { left = clipSeconds() - (Date.now() - spStart) / 1000; key = "s" + spStart; }
-    else if (!a.paused && a.duration) { left = a.duration - a.currentTime; key = a.src; }
+    else if ((!a.paused || a.ended) && a.duration) { left = a.duration - a.currentTime; key = a.src; }
     if (left === null) return;
-    if (left <= 1.5 && flipped !== key) { flipped = key; projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin }); }
-    if (left <= 1.1 && nexted !== key && !autoBusy) { nexted = key; autoNext(); }
+    if (left <= 1.5 && scratched !== key) { scratched = key; if (!a.ended) playScratch(); }
+    if (left <= 1.5 && flipped !== key) { flipped = key; if (autoOn) projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin }); }
+    if (left <= 0.15 && nexted !== key && !autoBusy) { nexted = key; if (autoOn) autoNext(); }
   }, 100);
 })();
+</script>
+<style>
+html body #splashScreen .splash-title{background:#e7d4b5!important;border:2.5px solid #2b1a18!important;box-shadow:4px 4px 0 #2b1a18!important;border-radius:6px;padding:8px 18px!important}
+html body #projectorStage #projectorJoinBox{width:64.5vh!important;height:86vh!important}
+html body #projectorJoinBox .pj-frame{transform:rotate(180deg)}
+html body #projectorJoinBox .pj-pin{left:27.5%;width:44.4%;top:20.9%;height:7.9%}
+html body #projectorJoinBox .pj-qr{left:27.5%;width:45.6%;top:32.8%;height:34.4%;padding:3%}
+/* Smartphone */
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){
+ html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}
+ html body .shell,html body .poster-frame,html body .poster-inner,html body .page-stage{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding:4px!important}
+ html body header.masthead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px!important}
+ html body header.masthead .brand-tilt{font-size:22px!important}
+ html body #topNav>button.haus.haus.haus.haus.haus,html body #topNav>button#bgmBtn.beige.beige{height:58px!important}
+ html body #topNav>button.haus::before,html body #topNav>button#bgmBtn::before{width:42px!important;height:42px!important}
+ #splashScreen .splash-title{font-size:clamp(26px,9vw,44px)!important;white-space:nowrap}
+ html body #splashScreen .splash-center{margin-top:-8dvh!important;max-width:94vw}
+ html body #splashScreen .splash-kugel{max-height:16dvh;width:auto}
+ html body #splashScreen .splash-fig{height:18dvh!important;bottom:6px}
+ html body #lobbyView .choice-grid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important}
+ html body #lobbyView .choice-col img{max-height:26dvh!important;height:auto!important;max-width:100%}
+ html body #hostStepSpotify:not(.hidden){display:grid!important;height:auto!important;overflow:visible!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto!important;grid-template-areas:"m m" "l r" "p p" "f f"!important}
+ .h1-kugel img{height:52px!important}
+ #hostStepSpotify input{width:100%;font-size:16px}
+ html body #hostStepRunde:not(.hidden),html body #hostStepPromo,html body #hostStepStart{height:auto!important;max-height:none!important;overflow:visible!important}
+ #hostStepRunde>.row-3{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ #hostStepRunde>.row-3>div{width:auto}
+ .runde-stage{flex:none!important;flex-direction:column;align-items:center}
+ html body #hostStepRunde .crate-mixer-box img{width:150px!important;height:150px!important}
+ #sleevePile{flex:none!important;width:100%;height:170px}
+ #sleevePile .sl{width:min(75cqh,34cqw)}
+ html body #hostStepPromo .promo-frame{height:auto!important;width:min(100%,44dvh)!important;margin:0 auto}
+ html body .section-head,html body .wizard-footer,html body #hostStepPromo .wizard-footer{flex-wrap:wrap!important;gap:6px!important}
+ html body #hostStepStart .start-grid{display:flex!important;flex-direction:column;height:auto!important;overflow:visible!important}
+ html body #hostStepStart .start-grid>.panel{width:100%;height:auto!important;min-height:0;overflow:visible!important}
+ html body #hostStepStart .deck-wrap{width:min(100%,300px)}
+ html body #hostStepStart #hostSongs{max-height:55dvh;overflow-y:auto}
+ html body #playerView:not(.hidden){height:var(--fit,76dvh)!important}
+ #playerView .join-row{display:grid!important;grid-template-columns:1fr 1fr auto!important;gap:6px;align-items:end}
+ #playerView .join-row input{width:100%;min-width:0;font-size:16px}
+ #playerView .section-head{display:none}
+}
+</style>
+<script>
+// Handy: Ton beim ersten Tippen freischalten
+addEventListener("pointerdown", () => { scratchFx.muted = true; scratchFx.play().then(() => { scratchFx.pause(); scratchFx.currentTime = 0; scratchFx.muted = false; }).catch(() => { scratchFx.muted = false; }); }, { once: true });
+// Spotify-Embed spielt: Titelmusik aus
+addEventListener("message", e => { if (e.origin === "https://open.spotify.com" && e.data?.type === "playback_update" && e.data.payload?.isPaused === false) { titleHeld = true; stopTitleMusic(); } });
 </script>
 </body>
 </html>
