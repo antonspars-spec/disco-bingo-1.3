@@ -1598,7 +1598,9 @@ function enterFromSplash() {
   splash.classList.add("hidden");
   splash.style.display = "none";
   startTitleMusic();
-  const pinParam = new URLSearchParams(location.search).get("pin");
+  // Der PIN aus dem QR-Link gilt nur beim ersten PLAY, danach geht es in die Lobby
+  const pinParam = window.__pinUsed ? null : new URLSearchParams(location.search).get("pin");
+  window.__pinUsed = true;
   if (pinParam) {
     document.getElementById("joinPinInput").value = pinParam;
     if (playerName) document.getElementById("joinNameInput").value = playerName;
