@@ -570,6 +570,15 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (urlPath === "/scratch-fx-backspin-type.mp3" && req.method === "GET") {
+    const file = ["", "public", "public/audio", "public/assets", "assets", "audio"]
+      .map(d => path.join(__dirname, d, "scratch-fx-backspin-type.mp3")).find(f => fs.existsSync(f));
+    if (!file) { res.writeHead(404); res.end("Audio file missing"); return; }
+    res.writeHead(200, { "Content-Type": "audio/mpeg" });
+    fs.createReadStream(file).pipe(res);
+    return;
+  }
+
   if (urlPath.startsWith("/audio/") && req.method === "GET") {
     const safeName = path.basename(urlPath);
     const ext = path.extname(safeName).toLowerCase();
