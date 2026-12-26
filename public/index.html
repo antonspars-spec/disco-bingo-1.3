@@ -1136,6 +1136,7 @@
 
     <button type="button" class="play-btn" onclick="event.stopPropagation(); enterFromSplash();">PLAY</button>
 
+    <button type="button" id="splashSound" onclick="event.stopPropagation();toggleLobbyMusic()"><span></span></button>
     <div class="lang-switch splash-lang-switch" onclick="event.stopPropagation();">
       <button type="button" id="splashLangDe" class="lang-active" onclick="setLanguage('de')">DE</button>
       <button type="button" id="splashLangEn" onclick="setLanguage('en')">ENG</button>
@@ -1880,10 +1881,11 @@ async function playSpotify(song, hint) {
   });
   if (!r.ok) { hint.textContent = `Spotify-Fehler ${r.status}`; return; }
   spPlaying = song.id;
+  spStart = Date.now();
+  playScratch();
   document.getElementById("deck")?.classList.add("laeuft");
   hint.textContent = `Spotify (${clipSeconds()} s): ${song.title} — ${song.artist}`;
   spTimers = [
-    setTimeout(() => projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin }), (clipSeconds() - 3) * 1000),
     setTimeout(stopSpotify, clipSeconds() * 1000)
   ];
 }
@@ -1928,8 +1930,7 @@ async function hostPlayAndToggle(songId) {
   }
   if (!audio.paused && activeAudioSongId !== null && activeAudioSongId !== songId) {
     audio.pause();
-    hint.textContent = `Übergang (${fxMode})…`;
-    await playTransitionFx(fxMode);
+    audio.pause();
   } else {
     hint.textContent = `Lade Preview für „${song.title}“…`;
   }
@@ -1939,11 +1940,11 @@ async function hostPlayAndToggle(songId) {
     if (role !== "host" || hostPage !== "start" || crateId !== songId) return;
     if (data.previewUrl) {
       audio.src = data.previewUrl;
-      audio.loop = true;
+      audio.loop = false;
       activeAudioSongId = songId;
       await audio.play();
-      armOneMinuteStop(audio, hint);
-      hint.textContent = `Preview (${clipSeconds()} s, wiederholt): ${song.title} — ${song.artist}`;
+      playScratch();
+      hint.textContent = `Preview (30 s): ${song.title} — ${song.artist}`;
     } else hint.textContent = "Keine Preview gefunden.";
   } catch { hint.textContent = "Audio-Preview nicht verfügbar."; }
 }
@@ -2331,9 +2332,9 @@ function initProjectorModeIfNeeded() {
   const stage = document.createElement("div");
   stage.id = "projectorStage";
   stage.innerHTML = `
-    <video id="vidPlatte" class="projector-media active" autoplay loop muted playsinline preload="auto"></video>
+    <video id="vidPlatte" class="projector-media" autoplay loop muted playsinline preload="auto"></video>
     <video id="vidWenden" class="projector-media" autoplay loop muted playsinline preload="auto"></video>
-    <video id="vidAsche" class="projector-media" autoplay loop muted playsinline preload="auto"></video>
+    <video id="vidAsche" class="projector-media active" autoplay loop muted playsinline preload="auto"></video>
     <div id="projectorVignette"></div>
     <h1 id="projectorTitle">DISCO BINGO</h1>
     <div id="projectorJoinBox">
@@ -2377,12 +2378,12 @@ function initProjectorModeIfNeeded() {
     videoEl.play().catch(() => {});
   }
 
-  attachVideoWithGifFallback(videos.platte, "platte");
-  attachVideoWithGifFallback(videos.wenden, "wenden");
+  attachVideoWithGifFallback(videos.platte, "asche");
+  attachVideoWithGifFallback(videos.wenden, "wechsel");
   attachVideoWithGifFallback(videos.asche, "asche");
   const VIDEO_SPEED = 1.5;
   Object.values(videos).forEach(v => { v.defaultPlaybackRate = v.playbackRate = VIDEO_SPEED; });
-  videos.wenden.pause?.(); videos.asche.pause?.();
+  videos.wenden.pause?.(); videos.platte.pause?.(); showClip("asche");
 
   const qrEl = document.getElementById("projectorQr");
   const pinEl = document.getElementById("projectorPin");
@@ -2417,6 +2418,9 @@ function initProjectorModeIfNeeded() {
   }
 
   function triggerSongTransition() {
+    if (Date.now() - (window.__lastWechsel || 0) < 6000) return;
+    window.__lastWechsel = Date.now();
+    try { videos.wenden.currentTime = 0; } catch {}
     clearTransitionTimers();
     showClip("wenden");
     const clip = videos.wenden;
@@ -2454,7 +2458,7 @@ function initProjectorModeIfNeeded() {
 
     if ("songId" in payload && !("initial" in payload)) {
       const songId = payload.songId ?? null;
-      if (lastSongId !== undefined && songId !== null && songId !== lastSongId) { clearTransitionTimers(); showClip("platte"); }
+      if (lastSongId !== undefined && songId !== null && songId !== lastSongId) triggerSongTransition();
       lastSongId = songId;
     }
 
@@ -2513,14 +2517,7 @@ function initProjectorModeIfNeeded() {
 initProjectorModeIfNeeded();
 
 let flipDone = "";
-if (!__isProjectorMode) document.addEventListener("timeupdate", e => {
-  const a = e.target;
-  if (a.id !== "hostAudioPlayer") return;
-  if (a.currentTime < 27) { flipDone = ""; return; }
-  if (flipDone === a.src) return;
-  flipDone = a.src;
-  projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin });
-}, true);
+
 
 var countdownSentAt = 0, countdownTimer = null;
 var autoOn = false, autoBusy = false, autoIdle = 0, autoLoop = null, autoSkip = new Set();
@@ -3673,9 +3670,18 @@ html body #hostStepRunde .runde-stage .crate-mixer-box{margin:auto 0!important;p
 @media(prefers-reduced-motion:reduce){.h1-kugel,.h1-kugel.spin img{animation:none}#sleevePile img{transition:none}}
 </style>
 <script>
+function sleeveCard(k, song) {
+  const [f,,,,, lx, ly, lw, lh] = SLEEVES[k], pc = v => (v / 19.32).toFixed(2) + "%";
+  return `<img src="/assets/${f}.webp" alt=""><span style="left:${pc(lx)};top:${pc(ly)};width:${pc(lw)};height:${pc(lh)}">${song ? `<b>${esc(song.title)}</b><i>${esc(song.artist)}</i>` : ""}</span>`;
+}
+function labelSleeves() {
+  const songs = [...(latestRoom?.songs || [])].sort(() => Math.random() - .5);
+  [...document.getElementById("sleevePile").children].forEach((el, i) => el.innerHTML = sleeveCard([0,2,3,5,6][i % 5], songs[i % songs.length]));
+}
 function scatterSleeves() {
-  const pile = document.getElementById("sleevePile"), files = ["hardcover1","hardcover3_","hardcover_4","hardcover_6","hardcover_7"];
-  if (!pile.children.length) for (let i = 0; i < 15; i++) pile.insertAdjacentHTML("beforeend", `<img src="/assets/${files[i % 5]}.webp" alt="">`);
+  const pile = document.getElementById("sleevePile");
+  if (!pile.children.length) for (let i = 0; i < 15; i++) pile.insertAdjacentHTML("beforeend", `<div class="sl"></div>`);
+  labelSleeves();
   // 5 x 3 Raster mit Zufallsversatz: verstreut, überlappend, ohne Lücken
   const slots = [...Array(15).keys()].sort(() => Math.random() - .5);
   [...pile.children].forEach((img, i) => {
@@ -3694,6 +3700,71 @@ scatterSleeves();
 new MutationObserver(fitRunde).observe(document.getElementById("hostStepRunde"), { attributes: true, attributeFilter: ["class"] });
 addEventListener("resize", fitRunde);
 setInterval(() => document.querySelector(".h1-kugel").classList.toggle("spin", spPlaying === "mp" || !mpAudio.paused), 300);
+</script>
+<style>
+#topNav{align-items:flex-end}
+html body #topNav>button.haus.haus.haus.haus.haus,html body #topNav>button#bgmBtn.beige.beige{margin:0!important;justify-content:flex-end;align-self:flex-end;height:74px!important}
+html body #topNav>button#bgmBtn::before{width:56px!important;height:56px!important;flex:none}
+html body #topNav>button.haus::before{flex:none}
+#splashSound{position:absolute;top:14px;left:14px;z-index:30;background:none!important;border:0!important;box-shadow:none!important;padding:0;display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:700;color:var(--ink);cursor:pointer}
+#splashSound::before{content:"";width:56px;height:56px;background:url("/assets/box_laut.webp") center/125% no-repeat}
+#splashSound.stumm::before{background-image:url("/assets/box_stumm.webp")}
+#splashSound span::after{content:"Sound an"}#splashSound.stumm span::after{content:"Sound aus"}
+html body #splashScreen .splash-title{display:inline-block;background:#e7d4b5;border:2.5px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:8px 22px}
+html body #playerView:not(.hidden){display:flex;flex-direction:column;height:var(--fit,80dvh);overflow:hidden;gap:6px}
+html body #playerView .bingo-board-wrap{flex:1 1 0;min-height:0;margin:0;container-type:size;display:flex;justify-content:center}
+html body #playerView .zettel{width:min(100cqw,540px,84cqh)}
+#sleevePile .sl{position:absolute;width:min(56cqh,32cqw);aspect-ratio:1;container-type:inline-size;transition:left .7s,top .7s,transform .7s}
+#sleevePile .sl img{position:static;width:100%;height:100%;display:block;transition:none}
+#sleevePile .sl span,#nowSleeve span{position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;text-align:center;font-size:4.6cqw;line-height:1.15;color:#2b1a18}
+#sleevePile .sl b,#sleevePile .sl i,#nowSleeve b,#nowSleeve i{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html body #hostStepPromo .promo-frame{height:min(58dvh,600px)!important}
+html body #hostStepPromo .promo-pin-slot{font-size:clamp(18px,4.2dvh,36px)!important}
+html body #hostStepStart #currentSongBox,html body #hostStepStart .btn-row:has(#fxSelect){display:none!important}
+html body #hostStepStart .start-grid>.panel:first-child{overflow:hidden!important}
+html body #hostStepStart .deck-wrap{position:relative;overflow:visible;width:min(100%,40dvh);padding-top:min(22%,9dvh)}
+#hostStepStart .deck{position:relative;z-index:1}
+#nowSleeve{position:absolute;left:-2%;top:0;width:62%;aspect-ratio:1;container-type:inline-size;transform:rotate(-11deg);z-index:0}
+#nowSleeve img{width:100%;height:100%}
+html body #hostStepStart .metrics{border:2.5px solid var(--ink)!important;box-shadow:4px 4px 0 var(--ink)!important;background:#e7d4b5!important;padding:6px!important;gap:6px;flex-shrink:0}
+html body #hostStepStart .metric{border:1.5px solid var(--ink)!important;background:#fbf6ec!important;text-align:center;padding:4px!important}
+html:has(#projectorStage),body:has(#projectorStage){overflow:hidden!important}
+html body #projectorStage #projectorJoinBox{position:fixed!important;left:1vw!important;right:auto!important;top:auto!important;bottom:-7vh!important;width:86vh!important;height:86vh!important;aspect-ratio:auto!important;transform:none!important}
+html body #projectorJoinBox .pj-frame{width:100%;height:100%;object-fit:contain;object-position:center;transform:rotate(90deg)}
+html body #projectorJoinBox .pj-pin{left:31%;width:38%;top:29%;height:9%}
+html body #projectorJoinBox .pj-qr{left:34%;width:32%;top:40%;height:32%;padding:1%}
+</style>
+<script>
+var spStart = 0;
+const scratchFx = new Audio("/scratch-fx-backspin-type.mp3");
+function playScratch() { scratchFx.currentTime = 0; scratchFx.play().catch(() => {}); }
+(() => {
+  const nav = document.getElementById("bgmBtn"), splash = document.getElementById("splashSound");
+  const sync = () => splash.classList.toggle("stumm", nav.classList.contains("stumm"));
+  new MutationObserver(sync).observe(nav, { attributes: true }); sync();
+  const view = document.getElementById("playerView");
+  const fit = () => { if (!view.classList.contains("hidden")) view.style.setProperty("--fit", Math.max(360, innerHeight - view.getBoundingClientRect().top - scrollY - 14) + "px"); };
+  new MutationObserver(fit).observe(view, { attributes: true, attributeFilter: ["class"] });
+  addEventListener("resize", fit); fit();
+  const wrap = document.querySelector("#hostStepStart .deck-wrap");
+  wrap.insertAdjacentHTML("afterbegin", '<div id="nowSleeve" hidden></div>');
+  const now = document.getElementById("nowSleeve");
+  let shown = null, songCount = 0, flipped = "", nexted = "";
+  setInterval(() => {
+    const id = latestRoom?.currentSongId ?? null, song = latestRoom?.songs?.find(s => s.id === id);
+    if (id !== shown) { shown = id; now.hidden = !song; if (song) now.innerHTML = sleeveCard([0,2,3,5,6][Math.abs(Number(id) || 0) % 5], song); }
+    const n = latestRoom?.songs?.length || 0;
+    if (n !== songCount) { songCount = n; labelSleeves(); }
+    if (!autoOn) return;
+    const a = document.getElementById("hostAudioPlayer");
+    let left = null, key = "";
+    if (spPlaying !== null && spPlaying !== "mp") { left = clipSeconds() - (Date.now() - spStart) / 1000; key = "s" + spStart; }
+    else if (!a.paused && a.duration) { left = a.duration - a.currentTime; key = a.src; }
+    if (left === null) return;
+    if (left <= 1.5 && flipped !== key) { flipped = key; projectorChannel?.postMessage({ type: "FLIP", pin: latestRoom?.pin || hostPin }); }
+    if (left <= 1.1 && nexted !== key && !autoBusy) { nexted = key; autoNext(); }
+  }, 100);
+})();
 </script>
 </body>
 </html>
