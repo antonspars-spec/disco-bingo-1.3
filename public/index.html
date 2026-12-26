@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -1196,7 +1197,7 @@
   <div class="h1-mid">
     <div class="h1-box">
       <div class="section-head"><h2 class="who-today-heading">Plattenkoffer Packen</h2></div>
-      <div class="h1-connect"><button type="button" class="primary" onclick="connectSpotify()"><img src="/assets/spotify_creme.webp" alt=""><span>Mit Spotify verknüpfen</span></button><span class="section-tag">Automatischer Import</span></div>
+      <div class="h1-connect"><button type="button" class="primary" onclick="connectSpotify()"><i class="sp-logo" aria-hidden="true"></i><span>Mit Spotify verknüpfen</span></button></div>
       <div id="spotifyPlaylists"></div>
     </div>
     <label for="spotifyUrl">Öffentliche Spotify-Playlist (Link)</label>
@@ -1210,8 +1211,8 @@
   </div>
   <div class="h1-right"><div class="choice-col"><img src="/assets/resident.webp" alt="" /><button type="button" id="residentDjBtn" class="choice-card" onclick="useResidentDjPlaylist()"><span class="choice-label">Resident DJ anfragen</span></button></div></div>
   <div id="miniPlayer">
-    <button type="button" id="mpPlay" aria-label="Play" onclick="mpToggle(true)"><img src="/assets/player_play.webp" alt=""></button>
-    <button type="button" id="mpPause" aria-label="Pause" onclick="mpToggle(false)"><img src="/assets/player_pause.webp" alt=""></button>
+    <button type="button" id="mpPlay" aria-label="Play" onclick="mpToggle(true)"><img src="/assets/play1.webp" alt=""></button>
+    <button type="button" id="mpPause" aria-label="Pause" onclick="mpToggle(false)"><img src="/assets/pause.webp" alt=""></button>
     <img id="mpCover" src="/assets/vinyl.webp" alt="">
     <div class="mp-info"><span>Disco Bingo</span><b id="mpTitle">Play drücken</b></div>
     <div class="mp-bar"><i id="mpFill"></i><input id="mpSeek" type="range" min="0" max="1000" value="0" aria-label="Position"></div>
@@ -2806,7 +2807,7 @@ function applyTranslations() {
   setText("#spotifyLoadBtn span", t("btnLoadPlaylist"));
   setText("#residentDjBtn span", t("btnResidentDj"));
   setHtml("#spotifyPrivateAlert", t("spotifyAlert"));
-  if (!spotifyReady) setText("#spotifyStatus", t("spotifyStatusDefault"));
+  if (!spotifyReady) setText("#spotifyStatus", "");
   setText("#spotifyNextBtn", t("btnStep1Next"));
   setText("#step1Back", t("btnBack"));
 
@@ -3219,7 +3220,7 @@ function goToStartScreen() {
     transform: translateX(-50%);
     width: 128%;
     height: 156px;
-    background: url("/assets/discoboden.webp") center / cover no-repeat;
+    background: url("/assets/discoboden1.webp") center / cover no-repeat;
     opacity: 0.72;
     -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 38%, rgba(0,0,0,0.45) 62%, transparent 82%);
     mask-image: radial-gradient(circle at 50% 50%, #000 38%, rgba(0,0,0,0.45) 62%, transparent 82%);
@@ -3526,13 +3527,13 @@ html body #hostStepSpotify .section-head{justify-content:center;margin:0}
 .h1-connect button img{width:22px;height:22px}
 #spotifyPlaylists{flex:1;min-height:0;overflow-y:auto;display:grid;gap:6px;align-content:start;padding:0 6px 6px 0}
 #spotifyUrl{width:100%;flex:none}
-#miniPlayer{grid-area:p;display:flex;align-items:center;gap:10px;padding:14px 3.5%;background:url("/assets/player_box.webp") center/100% 100% no-repeat;color:var(--ink)}
+#miniPlayer{grid-area:p;display:flex;align-items:center;gap:10px;padding:14px 3.5%;background:url("/assets/playerleiste.webp") center/100% 100% no-repeat;color:var(--ink)}
 html body #miniPlayer button{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;cursor:pointer}
 #miniPlayer button img{display:block;height:44px}#mpPause img{height:36px!important}
 #mpCover{width:44px;height:44px;object-fit:cover}
 .mp-info{display:flex;flex-direction:column;width:28%;min-width:0;font-size:12px;text-align:left}
 .mp-info b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
-#mpSeek{flex:1;min-width:0;height:26px;appearance:none;-webkit-appearance:none;background:url("/assets/player_leiste.webp") center/100% 100% no-repeat!important;border:0!important;box-shadow:none!important;padding:0!important}
+#mpSeek{flex:1;min-width:0;height:26px;appearance:none;-webkit-appearance:none;background:url("/assets/zeitleiste.webp") center/100% 100% no-repeat!important;border:0!important;box-shadow:none!important;padding:0!important}
 #mpSeek::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff8ee;border:2px solid var(--ink)}
 #hostStepSpotify .wizard-footer{grid-area:f;margin:0}
 @media(max-width:899px){
@@ -3599,12 +3600,28 @@ html body #lobbyView .choice-col::before{background:url("/assets/discoboden1.web
 html body #lobbyView .choice-col img{opacity:1!important;position:relative;z-index:1}
 html body #hostStepSpotify .section-head h2{font-size:clamp(28px,4vw,48px);text-shadow:0 0 8px rgba(147,51,234,.55),0 0 20px rgba(147,51,234,.4)}
 /* Player */
-#miniPlayer{background:none!important;border-style:solid;border-width:20px 28px;border-image:url("/assets/player_box.webp") 50 60 fill stretch;padding:0 8px!important;min-height:92px;flex-shrink:0;width:100%;box-sizing:border-box}
-.mp-bar{flex:1;min-width:0;height:36px;position:relative;background:url("/assets/player_leiste.webp") center/100% 100% no-repeat}
+#miniPlayer{background:none!important;border-style:solid;border-width:20px 28px;padding:0 8px!important;min-height:92px;flex-shrink:0;width:100%;box-sizing:border-box}
+.mp-bar{flex:1;min-width:0;height:36px;position:relative;background:url("/assets/zeitleiste.webp") center/100% 100% no-repeat}
 #mpFill{position:absolute;left:3.6%;top:32%;height:36%;width:0;border-radius:99px;background:#e7d4b5;pointer-events:none}
 #mpFill::after{content:"";position:absolute;right:-7px;top:50%;width:14px;height:14px;margin-top:-9px;border-radius:50%;background:#fff8ee;border:2px solid var(--ink)}
 html body .mp-bar #mpSeek{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;display:block}
 @media(max-width:899px){.mp-bar,#mpCover{display:none}}
+</style>
+<style id="runde4">
+html body #lobbyView .choice-col::before{opacity:.2}
+/* Spotify-Button: beige, Logo in Pflaume */
+html body #hostStepSpotify .h1-connect button{background:#e7d4b5!important;color:var(--ink)!important}
+.sp-logo{width:24px;height:24px;background:var(--plum);-webkit-mask:url("/assets/spotify_black_logo_icon_147079.webp") center/contain no-repeat;mask:url("/assets/spotify_black_logo_icon_147079.webp") center/contain no-repeat}
+/* Überschrift bleibt innerhalb des Rahmens */
+.h1-box{container-type:inline-size}
+html body #hostStepSpotify .section-head,.h1-connect{flex-shrink:0}
+html body #hostStepSpotify .section-head h2{font-size:clamp(17px,6cqw,30px);margin:0!important;padding:4px 0!important;white-space:nowrap;line-height:1.3}
+/* Player mit den Originaldateien; die transparenten Ränder werden weggerechnet */
+html body #miniPlayer{background:none!important;border:0!important;border-image:none!important;padding:0 44px!important;position:relative;isolation:isolate}
+#miniPlayer::before{content:"";position:absolute;inset:0;z-index:-1;background:url("/assets/playerleiste.webp") 50.7% 50.3%/112.1% 365.7% no-repeat}
+#miniPlayer button img{width:44px;height:44px!important;transform:scale(1.29)}
+#miniPlayer #mpPause img{transform:scale(1.15)}
+html body .mp-bar{background:url("/assets/zeitleiste.webp") 50.6% 50.5%/108.4% 548.6% no-repeat}
 </style>
 </body>
 </html>
