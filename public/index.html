@@ -3958,11 +3958,31 @@ addEventListener("resize", placeSplashSound); addEventListener("load", placeSpla
 })();
 </script>
 <style>
-/* Ladeanzeige: Warteschlange, Türsteher, laufende Figur */
-html body #hostStepSpotify .wizard-footer{flex-wrap:wrap}
-html body #hostStepSpotify .wizard-footer #spotifyLoader{order:-1;display:flex;flex-direction:column!important;flex:1 0 100%!important;max-width:600px!important;margin:0 auto!important;gap:2px}
-html body #spotifyLoader>div:first-child{width:100%}
-.ql{--x:-4%;position:relative;width:min(100%,80vh);min-width:min(100%,300px);aspect-ratio:1915/574;margin:0 auto;overflow:hidden}
+/* Ladeanzeige: Warteschlange, Türsteher, laufende Figur (flach, eine Zeile mit den Knöpfen) */
+html body #hostStepSpotify .wizard-footer #spotifyLoader{display:grid;grid-template-columns:1fr auto;justify-items:center;align-items:center;flex:1 1 0!important;min-width:0;max-width:none!important;margin:0!important;gap:0 8px}
+html body #spotifyLoader>div:first-child{display:contents}
+#spotifyLoaderText{grid-row:2;grid-column:1;justify-self:end;margin:0}
+#spotifyPct{grid-row:2;grid-column:2;justify-self:start}
+#queueLoader{grid-row:1;grid-column:1/-1}
+#spotifyLoader{grid-template-columns:1fr 1fr!important}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){
+ html body #hostStepSpotify .wizard-footer #spotifyLoader{order:-1;flex:1 0 100%!important}
+}
+/* PC: mittlere Spalte darf nie unter ihren Inhalt schrumpfen (sonst Überlappung) */
+@media (min-width:701px) and (min-height:501px),(min-width:701px) and (pointer:fine){
+ html body #hostStepSpotify:not(.hidden){height:auto!important;min-height:var(--h1h,75dvh);overflow:visible!important;grid-template-rows:minmax(min-content,1fr) auto auto}
+ html body #hostStepSpotify .h1-box{flex:1 0 auto}
+ html body #hostStepSpotify .h1-mid>label,html body #hostStepSpotify .h1-mid>input{flex-shrink:0}
+ html body #hostStepSpotify .h1-kugel{flex:0 0 auto}
+ html body #hostStepSpotify .h1-kugel img{height:clamp(40px,9vh,120px)}
+ html body #hostStepSpotify #spotifyPlaylists{max-height:26vh;overflow-y:auto}
+}
+/* Smartphone hochkant: Hintergrundbild um 90° gedreht */
+@media (orientation:portrait) and (max-width:700px){
+ html body{background:var(--bg,#efe5d3)!important}
+ html body::before{content:"";position:fixed;top:50%;left:50%;width:100vh;width:100lvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);background:url("/assets/background.webp") center/cover no-repeat;z-index:-1;pointer-events:none}
+}
+.ql{--x:-4%;position:relative;width:min(100%,46vh);min-width:min(100%,260px);aspect-ratio:1915/574;margin:0 auto;overflow:hidden}
 .ql img{position:absolute;max-width:none;display:block;pointer-events:none}
 .ql .ql-queue{left:0;top:-28.4%;width:100%}
 .ql .ql-door{left:86%;z-index:1}
