@@ -1231,7 +1231,7 @@
               <div class="ql" id="queueLoader" data-f="0">
                 <img class="ql-queue" src="/assets/schlange.webp" alt="">
                 <img class="ql-door ql-door1" src="/assets/türsteher1.webp" alt="">
-                <img class="ql-door ql-door2" src="/assets/türsteher2.webp" alt="">
+                <img class="ql-door ql-door2" src="/assets/türsteher_2.webp" alt="">
                 <div class="ql-walker">
                   <img src="/assets/person1.webp" alt=""><img src="/assets/person2.webp" alt=""><img src="/assets/Person3.webp" alt="">
                 </div>
@@ -3968,14 +3968,17 @@ html body #spotifyLoader>div:first-child{display:contents}
 @media (max-width:700px),(max-height:500px) and (pointer:coarse){
  html body #hostStepSpotify .wizard-footer #spotifyLoader{order:-1;flex:1 0 100%!important}
 }
-/* PC: mittlere Spalte darf nie unter ihren Inhalt schrumpfen (sonst Überlappung) */
+/* PC: alles passt ins Fenster, lange Playlist-Listen scrollen nur in ihrem Kasten */
 @media (min-width:701px) and (min-height:501px),(min-width:701px) and (pointer:fine){
- html body #hostStepSpotify:not(.hidden){height:auto!important;min-height:var(--h1h,75dvh);overflow:visible!important;grid-template-rows:minmax(min-content,1fr) auto auto}
  html body #hostStepSpotify .h1-box{flex:1 0 auto}
  html body #hostStepSpotify .h1-mid>label,html body #hostStepSpotify .h1-mid>input{flex-shrink:0}
  html body #hostStepSpotify .h1-kugel{flex:0 0 auto}
  html body #hostStepSpotify .h1-kugel img{height:clamp(40px,9vh,120px)}
- html body #hostStepSpotify #spotifyPlaylists{max-height:26vh;overflow-y:auto}
+ /* sobald Playlists da sind: Kugel und Connect-Knopf weg, Liste füllt den Rest */
+ html body #hostStepSpotify .h1-mid:has(#spotifyPlaylists:not(:empty)) :is(.h1-kugel,.h1-connect){display:none}
+ html body #hostStepSpotify .h1-box:has(#spotifyPlaylists:not(:empty)){flex:1 1 0;min-height:0;overflow:hidden}
+ html body #hostStepSpotify .pl-wrap{flex:1 1 0;min-height:0}
+ html body #hostStepSpotify .pl-wrap>#spotifyPlaylists{flex:1 1 0!important;min-height:0;max-height:none;overflow-y:auto}
 }
 /* Smartphone hochkant: Hintergrundbild um 90° gedreht */
 @media (orientation:portrait) and (max-width:700px){
