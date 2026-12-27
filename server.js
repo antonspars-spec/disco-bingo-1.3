@@ -488,7 +488,8 @@ const server = http.createServer(async (req, res) => {
 
 
   if (urlPath.startsWith("/assets/") && req.method === "GET") {
-    const safeName = path.basename(urlPath);
+    let safeName = path.basename(urlPath);
+    try { safeName = path.basename(decodeURIComponent(safeName)).normalize("NFC"); } catch {} // Umlaute (türsteher)
     const ext = path.extname(safeName).toLowerCase();
     const mimeMap = {
       ".png": "image/png",
@@ -507,7 +508,7 @@ const server = http.createServer(async (req, res) => {
       if (!fs.existsSync(dir)) continue;
       let filePath = path.join(dir, safeName);
       if (!fs.existsSync(filePath)) {
-        const match = fs.readdirSync(dir).find(fn => fn.toLowerCase() === safeName.toLowerCase());
+        const match = fs.readdirSync(dir).find(fn => fn.normalize("NFC").toLowerCase() === safeName.toLowerCase());
         if (match) filePath = path.join(dir, match);
       }
       if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
