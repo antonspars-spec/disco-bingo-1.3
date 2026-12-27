@@ -1,5 +1,6 @@
 
 
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -1227,9 +1228,13 @@
             <div id="spotifyLoader" class="loading-card hidden">
             <div style="flex:1;">
               <div id="spotifyLoaderText" class="status-note">Lade Playlist…</div>
-              <div class="nl" id="noseLoader">
-                <div class="nl-line"><img src="/assets/line.webp" alt=""></div>
-                <img class="nl-nose" src="/assets/nase.webp" alt="">
+              <div class="ql" id="queueLoader" data-f="0">
+                <img class="ql-queue" src="/assets/schlange.webp" alt="">
+                <img class="ql-door ql-door1" src="/assets/türsteher1.webp" alt="">
+                <img class="ql-door ql-door2" src="/assets/türsteher_2.webp" alt="">
+                <div class="ql-walker">
+                  <img src="/assets/person1.webp" alt=""><img src="/assets/person2.webp" alt=""><img src="/assets/Person3.webp" alt="">
+                </div>
               </div>
             </div>
             <div id="spotifyPct" style="font-weight:700;font-size:13px;">0%</div>
@@ -1663,24 +1668,46 @@ function startHost(forceNew = false) {
 }
 
 let loadAnim = null, loadDone = false;
-function paintLoader(pct) {
-  document.getElementById("noseLoader").style.setProperty("--p", pct / 100);
+const LOAD_MS = 7000;      // Dauer 0 → 100 %
+const STEP_MS = 170;       // Dauer eines Stop-Motion-Bildes
+let walkAnim = null;
+// Position der Figur in % der Szenenbreite (linker Bildrand)
+const WALK_FROM = -4, WALK_DOOR = 60, WALK_OUT = 102;
+function placeWalker(x, now) {
+  const scene = document.getElementById("queueLoader");
+  scene.style.setProperty("--x", x + "%");
+  scene.dataset.f = [0, 1, 2, 1][Math.floor(now / STEP_MS) % 4];
+}
+function paintLoader(pct, now = 0) {
+  placeWalker(WALK_FROM + (WALK_DOOR - WALK_FROM) * pct / 100, now);
+  document.getElementById("queueLoader").classList.toggle("open", pct >= 100);
   document.getElementById("spotifyPct").textContent = `${Math.floor(pct)}%`;
+}
+function walkPastDoor(t0) {
+  const speed = (WALK_DOOR - WALK_FROM) / LOAD_MS;
+  const step = now => {
+    const x = Math.min(WALK_OUT, WALK_DOOR + Math.max(0, now - t0) * speed);
+    placeWalker(x, now);
+    walkAnim = x < WALK_OUT ? requestAnimationFrame(step) : null;
+  };
+  walkAnim = requestAnimationFrame(step);
 }
 function setSpotifyProgress(pct, text) {
   document.getElementById("spotifyLoader").classList.remove("hidden");
   const label = document.getElementById("spotifyLoaderText");
-  if (pct <= 0) { cancelAnimationFrame(loadAnim); loadAnim = null; paintLoader(0); label.textContent = text; return; }
+  if (pct <= 0) { cancelAnimationFrame(loadAnim); cancelAnimationFrame(walkAnim); loadAnim = null; paintLoader(0); label.textContent = text; return; }
   loadDone = pct >= 100;
   if (loadAnim) return;
+  cancelAnimationFrame(walkAnim);
   const t0 = performance.now();
   const step = now => {
-    let p = Math.min(100, (now - t0) / 60);
-    if (!loadDone) p = Math.min(p, 95);
-    paintLoader(p);
+    let p = Math.min(100, Math.max(0, now - t0) / LOAD_MS * 100);
+    if (!loadDone) p = Math.min(p, 99);
+    paintLoader(p, now);
     label.textContent = p >= 100 ? "Eeene roochen..." : p >= 50 ? "Mische fertig machen..." : p >= 20 ? "Eeene kleene ziehn..." : "Lade Playlist…";
     document.getElementById("spotifyNextBtn").disabled = p < 100 || !spotifyReady;
     loadAnim = p < 100 ? requestAnimationFrame(step) : null;
+    if (p >= 100) walkPastDoor(now);
   };
   paintLoader(0);
   loadAnim = requestAnimationFrame(step);
@@ -1737,7 +1764,7 @@ async function loadSpotifyPlaylist() {
     statusEl.textContent = `${res.count} Songs aus Spotify übernommen.`;
     spotifyReady = true;
     spotifyLoadedUrl = url;
-    nextBtn.disabled = false;
+    nextBtn.disabled = !!loadAnim;
   } else {
     setSpotifyProgress(0, "Import fehlgeschlagen");
     statusEl.textContent = "Playlist nicht öffentlich oder nicht erreichbar.";
@@ -1752,7 +1779,8 @@ function useResidentDjPlaylist() {
   document.getElementById("spotifyStatus").textContent = "Resident DJ angefragt — Standard-Pool aktiv.";
   spotifyReady = true;
   spotifyLoadedUrl = "__resident_dj__";
-  document.getElementById("spotifyNextBtn").disabled = false;
+  // Knopf gibt der Ladebalken bei 100 % frei
+  document.getElementById("spotifyNextBtn").disabled = !!loadAnim;
 }
 
 function goHostStepRunde() {
@@ -3662,10 +3690,6 @@ html body #hostStepRunde .section-head h2,html body #hostStepPromo .section-head
 @keyframes h1Swing{from{transform:rotate(9deg)}to{transform:rotate(-9deg)}}
 @keyframes h1Spin{to{transform:rotateY(360deg)}}
 html body #hostStepSpotify .wizard-footer #spotifyLoader{max-width:380px}
-.nl{--w:min(280px,52vw);--p:0;position:relative;width:var(--w);height:90px;margin:0 auto}
-.nl-line{position:absolute;left:0;bottom:0;width:100%;aspect-ratio:1860/180;overflow:hidden;clip-path:inset(0 0 0 calc(var(--p)*100%))}
-.nl-line img{display:block;width:110.1%;max-width:none;margin:-27.4% 0 0 -5.4%}
-.nl-nose{position:absolute;top:10px;width:76px;height:76px;left:calc(var(--w)*var(--p) - 47px)}
 html body #hostStepRunde:not(.hidden){display:flex;flex-direction:column;height:var(--h1h,75dvh);overflow:hidden;gap:6px}
 #hostStepRunde>.row-3{display:flex;justify-content:center;gap:10px;margin:0;flex-shrink:0}
 #hostStepRunde>.row-3>div{width:130px;min-width:0;text-align:center}
@@ -3830,7 +3854,6 @@ html body #splashScreen #splashSound,html body #splashScreen #splashSound span{c
 @media (max-width:700px),(max-height:500px) and (pointer:coarse){
  html body #hostStepSpotify #spotifyPlaylists{flex:none!important;max-height:38dvh;overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y}
  html body #hostStepSpotify .wizard-footer #spotifyLoader{order:-1;flex:1 0 100%!important;max-width:380px!important;margin:0 auto!important;display:flex;flex-direction:row!important;align-items:center;justify-content:center;gap:8px}
- #noseLoader{--w:min(280px,68vw)}
  html body #miniPlayer{padding:0 18px!important;gap:6px}
  html body #miniPlayer button img{width:36px;height:36px!important}
  #miniPlayer #mpNext svg{width:36px;height:36px}
@@ -3853,10 +3876,6 @@ addEventListener("resize", placeSplashSound); addEventListener("load", placeSpla
 </script>
 <style>
 /* Ladebalken: feste Ebenen, Line unten, Nase darüber */
-.nl{height:90px}
-.nl .nl-line{top:auto;bottom:0;height:calc(var(--w)*.097);aspect-ratio:auto;z-index:1;background:url("/assets/line.webp") no-repeat;background-size:calc(var(--w)*1.101) auto;background-position:calc(var(--w)*-.054) calc(var(--w)*-.274)}
-.nl .nl-line img{display:none}
-.nl .nl-nose{top:auto;bottom:4px;z-index:2}
 /* Playlist mit eigener Scrollleiste (zeitleiste.webp hochkant) */
 .pl-wrap{flex:1;min-height:0;display:flex;gap:4px}
 .pl-wrap>#spotifyPlaylists{flex:1!important;min-width:0;scrollbar-width:none}
@@ -3938,5 +3957,22 @@ addEventListener("resize", placeSplashSound); addEventListener("load", placeSpla
   }, 3200);
 })();
 </script>
+<style>
+/* Ladeanzeige: Warteschlange, Türsteher, laufende Figur */
+html body #hostStepSpotify .wizard-footer{flex-wrap:wrap}
+html body #hostStepSpotify .wizard-footer #spotifyLoader{order:-1;display:flex;flex-direction:column!important;flex:1 0 100%!important;max-width:600px!important;margin:0 auto!important;gap:2px}
+html body #spotifyLoader>div:first-child{width:100%}
+.ql{--x:-4%;position:relative;width:min(100%,80vh);min-width:min(100%,300px);aspect-ratio:1915/574;margin:0 auto;overflow:hidden}
+.ql img{position:absolute;max-width:none;display:block;pointer-events:none}
+.ql .ql-queue{left:0;top:-28.4%;width:100%}
+.ql .ql-door{left:86%;z-index:1}
+.ql .ql-door1{height:81.8%;bottom:14%;transform:translateX(-49.4%)}
+.ql .ql-door2{height:83.7%;bottom:12%;transform:translateX(-37.8%);visibility:hidden}
+.ql.open .ql-door1{visibility:hidden}
+.ql.open .ql-door2{visibility:visible}
+.ql-walker{position:absolute;left:var(--x);bottom:-1%;width:21%;aspect-ratio:1;z-index:2}
+.ql-walker img{inset:0;width:100%;height:100%;transform:rotate(180deg);opacity:0}
+.ql[data-f="0"] .ql-walker img:nth-child(1),.ql[data-f="1"] .ql-walker img:nth-child(2),.ql[data-f="2"] .ql-walker img:nth-child(3){opacity:1}
+</style>
 </body>
 </html>
