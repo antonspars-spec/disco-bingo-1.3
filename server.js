@@ -488,7 +488,36 @@ button{background:#53274b;color:#fff8ee;font-weight:700;cursor:pointer}
 <h1>Private Runde</h1><label for="code">Bitte Zugangscode eingeben</label>
 <input id="code" name="code" type="password" autocomplete="current-password" required autofocus>
 <button type="submit">Rein da</button><p role="alert">${error}</p>
+<p><a href="/spieler">Ich will nur mitspielen</a></p>
 </form></body></html>`);
+}
+
+// Spielerseite ohne Code: nur PIN und Name, keine Lobby, kein Home
+const GUEST_EXTRA = `<style>
+html body #topNav#topNav#topNav>button, html body #playerStartBtn#playerStartBtn, html body #playerView#playerView button.beige, html body #splashScreen#splashScreen { display:none !important; }
+.brand-tilt { pointer-events:none; }
+</style><script>
+(() => {
+  const stay = () => { role = "player"; updateVisibility(); };
+  window.chooseRole = window.backToSplash = window.goToStartScreen = window.openOwnRoom = window.startHost = stay;
+  document.querySelector(".brand-tilt").removeAttribute("tabindex");
+  document.getElementById("splashScreen").classList.add("hidden");
+  stay();
+  const pin = new URLSearchParams(location.search).get("pin") || playerPin;
+  if (pin) document.getElementById("joinPinInput").value = pin;
+  if (playerName) document.getElementById("joinNameInput").value = playerName;
+  connectWs();
+  if (pin && pin === playerPin && playerName) playerJoin();
+})();
+</script>`;
+
+function sendGuestPage(res) {
+  fs.readFile(path.join(__dirname, "public", "index.html"), "utf8", (err, html) => {
+    if (err) { res.writeHead(500); return res.end("Error loading UI"); }
+    const i = html.lastIndexOf("</body>");
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(html.slice(0, i) + GUEST_EXTRA + html.slice(i));
+  });
 }
 
 function handleLogin(req, res, target) {
@@ -519,8 +548,14 @@ const server = http.createServer(async (req, res) => {
   const parsed = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const urlPath = parsed.pathname;
 
-  // Bilder und Spotify-Rückruf bleiben offen, alles andere braucht den Code
-  if (!hasAccess(req) && urlPath !== "/spotify/callback" && !urlPath.startsWith("/assets/")) {
+  if (urlPath === "/spieler" && req.method === "GET") return sendGuestPage(res);
+  // QR-Link ohne Code führt auf die Spielerseite
+  if (!hasAccess(req) && req.method === "GET" && urlPath === "/" && parsed.searchParams.has("pin")) {
+    res.writeHead(303, { Location: "/spieler" + parsed.search }); return res.end();
+  }
+
+  // Spielerseite, Bilder, Töne und Spotify-Rückruf bleiben offen, alles andere braucht den Code
+  if (!hasAccess(req) && urlPath !== "/spotify/callback" && !/^\/(assets|audio)\//.test(urlPath) && urlPath !== "/scratch-fx-backspin-type.mp3") {
     const target = "/" + parsed.search; // PIN aus dem QR-Link bleibt erhalten
     if (req.method === "POST") return handleLogin(req, res, target);
     return sendLoginPage(res, 401, target);
@@ -678,15 +713,20 @@ const server = http.createServer(async (req, res) => {
   res.end("Not found");
 });
 
-const wss = new WebSocketServer({ server, verifyClient: ({ req }) => hasAccess(req) });
+const wss = new WebSocketServer({ server });
 
-wss.on("connection", (ws) => {
+wss.on("connection", (ws, req) => {
+  const mayHost = hasAccess(req);
+  let wrongPins = 0;
   let boundClient = null;
   let boundRoom = null;
 
   ws.on("message", async (raw) => {
     let msg;
     try { msg = JSON.parse(String(raw)); } catch { return; }
+
+    // Hosten nur mit Zugangscode
+    if (!mayHost && String(msg.type).startsWith("HOST_")) return;
 
     sweepRooms();
     // Wechselt ein Gerät den Raum, hängt es nicht mehr am alten
@@ -730,6 +770,7 @@ wss.on("connection", (ws) => {
       const name = String(msg.name || "").trim().slice(0, 28);
       const room = rooms.get(pin);
       if (!room) {
+        if (++wrongPins >= 10) ws.close(); // bremst das Durchprobieren von PINs
         send(ws, { type: "ERROR", message: "PIN ungültig. Prüfe den Game-PIN vom Host." });
         return;
       }
