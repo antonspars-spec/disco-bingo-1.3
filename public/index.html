@@ -1,6 +1,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -3982,7 +3983,12 @@ html body #spotifyLoader>div:first-child{display:contents}
 }
 /* Smartphone hochkant: Hintergrundbild um 90° gedreht */
 @media (orientation:portrait) and (max-width:700px){
- html body{background:var(--bg,#efe5d3)!important}
+ /* Beige nur auf <html>: ein Hintergrund auf <body> würde das gedrehte Bild verdecken */
+ html{background:var(--bg,#efe5d3)!important}
+ html body{background:transparent!important}
+ html body #lobbyView.section-box{background:transparent!important}
+ #splashScreen::before{content:"";position:absolute;top:50%;left:50%;width:100vh;width:100lvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);background:url("/assets/background.webp") center/cover no-repeat;z-index:-1;pointer-events:none}
+ html body #splashScreen{background:var(--bg,#efe5d3)!important}
  html body::before{content:"";position:fixed;top:50%;left:50%;width:100vh;width:100lvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);background:url("/assets/background.webp") center/cover no-repeat;z-index:-1;pointer-events:none}
 }
 .ql{--x:-4%;position:relative;width:min(100%,46vh);min-width:min(100%,260px);aspect-ratio:1915/574;margin:0 auto;overflow:hidden}
