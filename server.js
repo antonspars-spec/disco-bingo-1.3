@@ -462,9 +462,72 @@ async function fetchPrivatePlaylist(url, token) {
   return songs.length ? songs : null;
 }
 
+// ---- Zugangscode für private Runden ----
+// Auf Render unter "Environment" die Variable ACCESS_CODE setzen. Ohne sie ist die Seite offen.
+const ACCESS_CODE = String(process.env.ACCESS_CODE || "").trim().toLowerCase();
+const ACCESS_TOKEN = crypto.createHash("sha256").update("discobingo|" + ACCESS_CODE).digest("hex");
+const failedLogins = new Map();
+
+function hasAccess(req) {
+  if (!ACCESS_CODE) return true;
+  return String(req.headers.cookie || "").split(";").some(c => c.trim() === `db_access=${ACCESS_TOKEN}`);
+}
+
+function sendLoginPage(res, status, action, error = "") {
+  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(`<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Disco Bingo – Private Runde</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#efe5d3 url("/assets/background.webp") center/cover fixed;font-family:sans-serif;color:#2b1a18}
+form{width:min(300px,80vw);padding:24px;background:#fbf6ec;border:3px solid #2b1a18;text-align:center}
+input,button{box-sizing:border-box;width:100%;margin-top:12px;padding:12px;font-size:18px;border:2px solid #2b1a18;text-align:center}
+button{background:#53274b;color:#fff8ee;font-weight:700;cursor:pointer}
+@media (orientation:portrait) and (max-width:700px){body{background:#efe5d3}body::before{content:"";position:fixed;top:50%;left:50%;width:100vh;width:100lvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);background:url("/assets/background.webp") center/cover;z-index:-1}}
+</style></head><body>
+<form method="post" action="${action.replace(/[&"<>]/g, "")}">
+<h1>Private Runde</h1><label for="code">Bitte Zugangscode eingeben</label>
+<input id="code" name="code" type="password" autocomplete="current-password" required autofocus>
+<button type="submit">Rein da</button><p role="alert">${error}</p>
+</form></body></html>`);
+}
+
+function handleLogin(req, res, target) {
+  // letzter Eintrag stammt vom Proxy und lässt sich nicht fälschen
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",").pop().trim();
+  let body = "";
+  req.on("data", d => { body += d; if (body.length > 2000) req.destroy(); });
+  req.on("end", () => {
+    const now = Date.now();
+    let f = failedLogins.get(ip);
+    if (!f || now > f.until) f = { count: 0, until: now + 10 * 60000 };
+    if (f.count >= 20) return sendLoginPage(res, 429, target, "Zu viele Versuche. Warte 10 Minuten.");
+    const code = String(new URLSearchParams(body).get("code") || "").trim().toLowerCase();
+    if (code !== ACCESS_CODE) {
+      f.count++; failedLogins.set(ip, f);
+      return sendLoginPage(res, 401, target, "Code falsch.");
+    }
+    const secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+    res.writeHead(303, {
+      "Set-Cookie": `db_access=${ACCESS_TOKEN}; Path=/; Max-Age=86400; HttpOnly; SameSite=Lax${secure}`,
+      Location: target
+    });
+    res.end();
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   const parsed = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const urlPath = parsed.pathname;
+
+  // Bilder und Spotify-Rückruf bleiben offen, alles andere braucht den Code
+  if (!hasAccess(req) && urlPath !== "/spotify/callback" && !urlPath.startsWith("/assets/")) {
+    const target = "/" + parsed.search; // PIN aus dem QR-Link bleibt erhalten
+    if (req.method === "POST") return handleLogin(req, res, target);
+    return sendLoginPage(res, 401, target);
+  }
+  if (req.method === "POST" && urlPath === "/") { // schon angemeldet
+    res.writeHead(303, { Location: "/" + parsed.search }); return res.end();
+  }
 
   if (urlPath === "/spotify/callback") {
     const ok = await finishSpotifyLogin(parsed.searchParams).catch(() => false);
@@ -615,7 +678,7 @@ const server = http.createServer(async (req, res) => {
   res.end("Not found");
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, verifyClient: ({ req }) => hasAccess(req) });
 
 wss.on("connection", (ws) => {
   let boundClient = null;
